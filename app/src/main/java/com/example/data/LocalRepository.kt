@@ -18,7 +18,21 @@ class LocalRepository(context: Context) {
         private const val KEY_TASHDID_DOUBLE = "key_tashdid_double"
         private const val KEY_HAMZA_ALEF = "key_hamza_alef"
         private const val KEY_HISTORY = "key_history_items"
+
+        /** حداکثر تعداد رکورد تاریخچه */
+        private const val MAX_HISTORY_ITEMS = 50
+
+        /** حداکثر طول متن ذخیره‌شده هر رکورد (جلوگیری از بزرگ شدن حافظه) */
+        private const val MAX_RESULT_CHARS = 700
+
+        /** جداکننده بخش‌های شناسه: نوع :: کلید محتوا :: زمان */
+        private const val ID_SEPARATOR = "::"
+
+        /** پنجره زمانی ادامه ویرایش برای زایچه (میلی‌ثانیه) */
+        private const val NATAL_EDIT_WINDOW_MS = 60_000L
     }
+
+    // ---------------- Settings ----------------
 
     fun loadSettings(): AppSettings {
         return AppSettings(
@@ -37,6 +51,8 @@ class LocalRepository(context: Context) {
             .putBoolean(KEY_HAMZA_ALEF, settings.countHamzaAsAlef)
             .apply()
     }
+
+    // ---------------- History ----------------
 
     fun loadHistory(): List<CalculationHistoryItem> {
         val raw = prefs.getString(KEY_HISTORY, null) ?: return emptyList()
@@ -62,13 +78,49 @@ class LocalRepository(context: Context) {
         return list
     }
 
+    /**
+     * ذخیره هوشمند:
+     * ۱) اگر همین محاسبه قبلاً ثبت شده باشد، نسخه قدیمی حذف و نسخه تازه به بالای لیست می‌آید.
+     * ۲) اگر رکورد بالای لیست نسخه ناقصِ در حال تایپِ همین رکورد باشد، جایگزین می‌شود.
+     * ۳) سقف تعداد و طول متن رعایت می‌شود.
+     */
     fun saveHistoryItem(item: CalculationHistoryItem) {
+        val safeItem = if (item.formattedResult.length > MAX_RESULT_CHARS) {
+            item.copy(formattedResult = item.formattedResult.take(MAX_RESULT_CHARS))
+        } else {
+            item
+        }
+
         val current = loadHistory().toMutableList()
-        current.add(0, item) // Add newest at front
-        // Limit history to 100 items
-        if (current.size > 100) {
+
+        val newType = typeOf(safeItem.id)
+        val newKey = contentKeyOf(safeItem.id)
+
+        // ۱) حذف رکورد دقیقاً تکراری (همان نوع و همان محتوا)
+        if (newKey.isNotEmpty()) {
+            current.removeAll { typeOf(it.id) == newType && contentKeyOf(it.id) == newKey }
+        }
+
+        // ۲) حذف رکورد ناقصِ در حال تایپ
+        val top = current.firstOrNull()
+        if (top != null && typeOf(top.id) == newType) {
+            val topKey = contentKeyOf(top.id)
+            val isTypingContinuation = topKey.isNotEmpty() && newKey.isNotEmpty() &&
+                (newKey.startsWith(topKey) || topKey.startsWith(newKey))
+            val isSameNatalSession = newType == "NATAL" &&
+                (safeItem.timestamp - top.timestamp) in 0..NATAL_EDIT_WINDOW_MS
+            if (isTypingContinuation || isSameNatalSession) {
+                current.removeAt(0)
+            }
+        }
+
+        current.add(0, safeItem)
+
+        // ۳) سقف تعداد
+        while (current.size > MAX_HISTORY_ITEMS) {
             current.removeAt(current.size - 1)
         }
+
         writeHistory(current)
     }
 
@@ -80,6 +132,16 @@ class LocalRepository(context: Context) {
 
     fun clearHistory() {
         prefs.edit().remove(KEY_HISTORY).apply()
+    }
+
+    private fun typeOf(id: String): String {
+        val parts = id.split(ID_SEPARATOR)
+        return if (parts.size >= 3) parts[0] else ""
+    }
+
+    private fun contentKeyOf(id: String): String {
+        val parts = id.split(ID_SEPARATOR)
+        return if (parts.size >= 3) parts[1] else ""
     }
 
     private fun writeHistory(items: List<CalculationHistoryItem>) {
