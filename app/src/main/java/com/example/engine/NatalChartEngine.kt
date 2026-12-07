@@ -5,6 +5,9 @@ import com.example.model.NatalChartResult
 import com.example.model.PlanetPosition
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
@@ -15,7 +18,8 @@ import kotlin.math.tan
 /**
  * موتور محاسبه زایچه نجومی.
  * موقعیت سیارات بر پایه المان‌های مداری رسمی JPL و سری استاندارد ماه محاسبه می‌شود.
- * دقت: خورشید و ماه بهتر از یک دقیقه قوسی، سیارات بهتر از سه دقیقه قوسی (برای سال‌های ۱۸۰۰ تا ۲۰۵۰).
+ * خانه‌ها به روش پلاسیدوس (Placidus) محاسبه می‌شوند؛
+ * در عرض‌های قطبی (بالای ۶۶ درجه) خودکار به روش خانه مساوی برمی‌گردد.
  */
 object NatalChartEngine {
 
@@ -58,6 +62,9 @@ object NatalChartEngine {
 
     private const val DEG = PI / 180.0
 
+    /** بالاتر از این عرض جغرافیایی، پلاسیدوس جواب ریاضی ندارد */
+    private const val PLACIDUS_MAX_LATITUDE = 66.0
+
     // ---------------------------------------------------------------
     //  محاسبه اصلی
     // ---------------------------------------------------------------
@@ -85,7 +92,7 @@ object NatalChartEngine {
         val eps = meanObliquity(t) + dEps
         val epsRad = eps * DEG
 
-        // ۴) زمان نجومی ظاهری محلی
+        // ۴) زمان نجومی ظاهری محلی (RAMC)
         val tu = (jdUT - 2451545.0) / 36525.0
         var gmst = 280.46061837 + 360.98564736629 * (jdUT - 2451545.0) +
             0.000387933 * tu * tu - (tu * tu * tu) / 38710000.0
@@ -107,15 +114,24 @@ object NatalChartEngine {
             ascDeg = normalizeDegrees(ascDeg + 180.0)
         }
 
-        // ۷) طول دایرةالبروجی اجرام، در لحظه تولد و یک روز بعد (برای تشخیص رجعت)
+        // ۷) سرخانه‌ها: پلاسیدوس، و در عرض‌های قطبی خانه مساوی
+        val cusps = placidusCusps(lst, city.latitude, eps, ascDeg, mcDeg)
+            ?: DoubleArray(12) { i -> normalizeDegrees(ascDeg + i * 30.0) }
+        val houses = cusps.toList()
+
+        // ۸) طول دایرةالبروجی اجرام، در لحظه تولد و یک روز بعد (برای تشخیص رجعت)
         val now = positionsAt(jdTT)
         val next = positionsAt(jdTT + 1.0)
 
-        val houses = (0 until 12).map { i -> normalizeDegrees(ascDeg + i * 30.0) }
-
         fun houseOf(lon: Double): Int {
-            val rel = normalizeDegrees(lon - ascDeg)
-            return (floor(rel / 30.0).toInt() % 12) + 1
+            for (i in 0 until 12) {
+                val start = cusps[i]
+                val end = cusps[(i + 1) % 12]
+                val span = normalizeDegrees(end - start)
+                val rel = normalizeDegrees(lon - start)
+                if (rel < span) return i + 1
+            }
+            return 1
         }
 
         fun isRetro(index: Int): Boolean {
@@ -225,6 +241,80 @@ object NatalChartEngine {
     }
 
     // ---------------------------------------------------------------
+    //  خانه‌های پلاسیدوس
+    // ---------------------------------------------------------------
+
+    /**
+     * سرخانه‌های ۱ تا ۱۲ به روش پلاسیدوس.
+     * اگر شهر در عرض قطبی باشد، null برمی‌گرداند تا خانه مساوی استفاده شود.
+     */
+    private fun placidusCusps(
+        ramc: Double,
+        latitude: Double,
+        eps: Double,
+        asc: Double,
+        mc: Double
+    ): DoubleArray? {
+        if (abs(latitude) >= PLACIDUS_MAX_LATITUDE) return null
+
+        val h11 = placidusCusp(ramc, latitude, eps, 1.0 / 3.0, aboveHorizon = true) ?: return null
+        val h12 = placidusCusp(ramc, latitude, eps, 2.0 / 3.0, aboveHorizon = true) ?: return null
+        val h2 = placidusCusp(ramc, latitude, eps, 2.0 / 3.0, aboveHorizon = false) ?: return null
+        val h3 = placidusCusp(ramc, latitude, eps, 1.0 / 3.0, aboveHorizon = false) ?: return null
+
+        val cusps = DoubleArray(12)
+        cusps[0] = asc
+        cusps[1] = h2
+        cusps[2] = h3
+        cusps[3] = normalizeDegrees(mc + 180.0)
+        cusps[4] = normalizeDegrees(h11 + 180.0)
+        cusps[5] = normalizeDegrees(h12 + 180.0)
+        cusps[6] = normalizeDegrees(asc + 180.0)
+        cusps[7] = normalizeDegrees(h2 + 180.0)
+        cusps[8] = normalizeDegrees(h3 + 180.0)
+        cusps[9] = mc
+        cusps[10] = h11
+        cusps[11] = h12
+        return cusps
+    }
+
+    /**
+     * یک سرخانه پلاسیدوس با روش تکرار.
+     * بالای افق (خانه ۱۱ و ۱۲): بخشی از قوس روز.
+     * زیر افق (خانه ۲ و ۳): بخشی از قوس شب.
+     */
+    private fun placidusCusp(
+        ramc: Double,
+        latitude: Double,
+        eps: Double,
+        fraction: Double,
+        aboveHorizon: Boolean
+    ): Double? {
+        val tanLat = tan(latitude * DEG)
+        val tanEps = tan(eps * DEG)
+        val cosEps = cos(eps * DEG)
+
+        var ra = if (aboveHorizon) ramc + fraction * 90.0 else ramc + 180.0 - fraction * 90.0
+
+        for (i in 0 until 60) {
+            val decl = atan(tanEps * sin(ra * DEG))
+            val x = -tanLat * tan(decl)
+            if (x < -1.0 || x > 1.0) return null
+            val dayArc = acos(x) / DEG
+            val newRa = if (aboveHorizon) {
+                ramc + fraction * dayArc
+            } else {
+                ramc + 180.0 - fraction * (180.0 - dayArc)
+            }
+            val diff = abs(newRa - ra)
+            ra = newRa
+            if (diff < 1e-9) break
+        }
+
+        return normalizeDegrees(atan2(sin(ra * DEG), cos(ra * DEG) * cosEps) / DEG)
+    }
+
+    // ---------------------------------------------------------------
     //  موقعیت اجرام
     //  خروجی: 0=خورشید 1=ماه 2=عطارد 3=زهره 4=مریخ 5=مشتری
     //          6=زحل 7=اورانوس 8=نپتون 9=پلوتو 10=رأس
@@ -316,8 +406,8 @@ object NatalChartEngine {
         ),
         // Neptune
         doubleArrayOf(
-            30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574
-                , 0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664
+            30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574,
+            0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664
         ),
         // Pluto
         doubleArrayOf(
