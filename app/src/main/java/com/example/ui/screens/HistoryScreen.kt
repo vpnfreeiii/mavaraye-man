@@ -2,6 +2,9 @@ package com.example.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
@@ -27,7 +31,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -54,6 +58,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private const val FILTER_ALL = "ALL"
+private const val FILTER_ABJAD = "ABJAD"
+private const val FILTER_NATAL = "NATAL"
+private const val FILTER_COMPAT = "COMPATIBILITY"
+
 @Composable
 fun HistoryScreen(
     viewModel: CosmicViewModel,
@@ -66,6 +75,18 @@ fun HistoryScreen(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     var showClearDialog by remember { mutableStateOf(false) }
+    var activeFilter by remember { mutableStateOf(FILTER_ALL) }
+
+    val abjadCount = historyItems.count { it.type == "ABJAD" || it.type == "COSMIC" }
+    val natalCount = historyItems.count { it.type == "NATAL" }
+    val compatCount = historyItems.count { it.type == "COMPATIBILITY" }
+
+    val visibleItems = when (activeFilter) {
+        FILTER_ABJAD -> historyItems.filter { it.type == "ABJAD" || it.type == "COSMIC" }
+        FILTER_NATAL -> historyItems.filter { it.type == "NATAL" }
+        FILTER_COMPAT -> historyItems.filter { it.type == "COMPATIBILITY" }
+        else -> historyItems
+    }
 
     Column(
         modifier = modifier
@@ -89,7 +110,7 @@ fun HistoryScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isFa) "تاریخچه محاسبات محلی (${historyItems.size})" else "Local History (${historyItems.size})",
+                    text = if (isFa) "تاریخچه محاسبات (${historyItems.size})" else "History (${historyItems.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -109,9 +130,41 @@ fun HistoryScreen(
             }
         }
 
+        // Filter chips
+        if (historyItems.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HistoryFilterChip(
+                    label = (if (isFa) "همه" else "All") + " (${historyItems.size})",
+                    selected = activeFilter == FILTER_ALL,
+                    onClick = { activeFilter = FILTER_ALL }
+                )
+                HistoryFilterChip(
+                    label = (if (isFa) "ابجد" else "Abjad") + " ($abjadCount)",
+                    selected = activeFilter == FILTER_ABJAD,
+                    onClick = { activeFilter = FILTER_ABJAD }
+                )
+                HistoryFilterChip(
+                    label = (if (isFa) "زایچه" else "Natal") + " ($natalCount)",
+                    selected = activeFilter == FILTER_NATAL,
+                    onClick = { activeFilter = FILTER_NATAL }
+                )
+                HistoryFilterChip(
+                    label = (if (isFa) "سازگاری" else "Match") + " ($compatCount)",
+                    selected = activeFilter == FILTER_COMPAT,
+                    onClick = { activeFilter = FILTER_COMPAT }
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(10.dp))
 
-        if (historyItems.isEmpty()) {
+        if (visibleItems.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -126,16 +179,20 @@ fun HistoryScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (isFa) "تاریخچه‌ای ثبت نشده است" else "No history items recorded yet",
+                        text = if (historyItems.isEmpty()) {
+                            if (isFa) "تاریخچه‌ای ثبت نشده است" else "No history items yet"
+                        } else {
+                            if (isFa) "در این دسته چیزی ثبت نشده" else "Nothing in this category"
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isFa)
-                            "محاسبات ابجد و سازگاری شما به صورت خودکار و کاملاً محلی و آفلاین در این بخش ذخیره می‌شوند."
+                            "نتیجه هر محاسبه، چند لحظه بعد از پایان تایپ، به صورت کاملاً محلی و آفلاین اینجا ذخیره می‌شود."
                         else
-                            "Your calculations and astrological analyses will be saved locally and offline here.",
+                            "Each result is saved here locally, shortly after you stop typing.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         fontSize = 12.sp
@@ -147,7 +204,7 @@ fun HistoryScreen(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(historyItems, key = { it.id }) { item ->
+                items(visibleItems, key = { it.id }) { item ->
                     HistoryItemCard(
                         item = item,
                         isFa = isFa,
@@ -171,9 +228,9 @@ fun HistoryScreen(
             text = {
                 Text(
                     if (isFa)
-                        "آیا مایل به حذف کلیه محاسبات ذخیره‌شده محلی هستید؟ این عملیات قابل بازگشت نیست."
+                        "آیا مایل به حذف کلیه محاسبات ذخیره‌شده هستید؟ این عملیات قابل بازگشت نیست."
                     else
-                        "Are you sure you want to delete all saved calculations? This action is irreversible."
+                        "Delete all saved calculations? This cannot be undone."
                 )
             },
             confirmButton = {
@@ -193,6 +250,42 @@ fun HistoryScreen(
             }
         )
     }
+}
+
+@Composable
+private fun HistoryFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (selected) CosmicGold else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val fg = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg)
+            .border(
+                1.dp,
+                if (selected) CosmicGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                RoundedCornerShape(20.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = fg,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+
+private fun typeLabel(type: String, isFa: Boolean): String = when (type) {
+    "NATAL" -> if (isFa) "زایچه" else "Natal"
+    "COMPATIBILITY" -> if (isFa) "سازگاری" else "Match"
+    "COSMIC" -> if (isFa) "ابجد و طالع" else "Abjad+"
+    else -> if (isFa) "ابجد" else "Abjad"
 }
 
 @Composable
@@ -220,12 +313,29 @@ private fun HistoryItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.primaryTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(CosmicGold.copy(alpha = 0.15f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = typeLabel(item.type, isFa),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 9.sp,
+                                color = CosmicGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = item.primaryTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     Text(
                         text = item.secondaryTitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -251,7 +361,6 @@ private fun HistoryItemCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Details preview
             Text(
                 text = item.formattedResult,
                 style = MaterialTheme.typography.bodySmall,
@@ -263,7 +372,6 @@ private fun HistoryItemCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Action row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
