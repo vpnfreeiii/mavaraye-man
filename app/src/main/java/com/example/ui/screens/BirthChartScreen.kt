@@ -35,8 +35,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,9 +58,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.engine.NatalChartEngine
 import com.example.model.NatalChartResult
 import com.example.model.PlanetPosition
 import com.example.ui.theme.CosmicGold
@@ -170,8 +168,10 @@ fun BirthChartScreen(
     val day by viewModel.birthDay.collectAsState()
     val hour by viewModel.birthHour.collectAsState()
     val minute by viewModel.birthMinute.collectAsState()
-    val selectedCity by viewModel.selectedCity.collectAsState()
     val natalResult by viewModel.natalChartResult.collectAsState()
+
+    // تا کاربر شهر را انتخاب نکند، زایچه نمایش داده نمی‌شود
+    val hasBirthPlace = BirthPlaceState.picked != null
 
     // حالت تقویم: اگر زبان فارسی باشد، پیش‌فرض شمسی است
     var isJalaliMode by remember { mutableStateOf(isFa) }
@@ -188,8 +188,6 @@ fun BirthChartScreen(
 
     var hourText by remember(hour) { mutableStateOf(hour.toString()) }
     var minuteText by remember(minute) { mutableStateOf(minute.toString()) }
-
-    var cityDropdownExpanded by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -279,7 +277,6 @@ fun BirthChartScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // دکمه‌های انتخاب نوع تقویم
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -413,7 +410,6 @@ fun BirthChartScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // نمایش تاریخ معادل
                 val jEq = JalaliConverter.toJalali(year, month, day)
                 Text(
                     text = if (isJalaliMode) {
@@ -496,90 +492,62 @@ fun BirthChartScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Input 3: City of Birth
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = CardDefaults.outlinedCardBorder()
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isFa) "۳. محل تولد (شهر)" else "3. Place of Birth (City)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .clickable { cityDropdownExpanded = true }
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                        .testTag("city_selector_button")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isFa) selectedCity.nameFa else selectedCity.nameEn,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (isFa) "تغییر شهر ▼" else "Change city ▼",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = CosmicGold
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = cityDropdownExpanded,
-                        onDismissRequest = { cityDropdownExpanded = false }
-                    ) {
-                        NatalChartEngine.PRESET_CITIES.forEach { city ->
-                            DropdownMenuItem(
-                                text = { Text(if (isFa) city.nameFa else city.nameEn) },
-                                onClick = {
-                                    viewModel.selectCity(city)
-                                    cityDropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Online World City Search
+        // Input 3: Birth City (online only)
         OnlineCitySearchCard(viewModel = viewModel, isFa = isFa)
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Natal Chart Results
-        natalResult?.let { res ->
-            NatalChartDisplay(res = res, isFa = isFa, onCopy = {
-                val formatted = formatNatalExport(res, isFa)
-                clipboardManager.setText(AnnotatedString(formatted))
-                Toast.makeText(context, if (isFa) "زایچه نجومی کپی شد" else "Natal chart copied", Toast.LENGTH_SHORT).show()
-            }, onShare = {
-                val formatted = formatNatalExport(res, isFa)
-                shareNatal(context, formatted, if (isFa) "زایچه نجومی" else "Natal Chart")
-            })
+        // Natal Chart Results (only after a city is chosen)
+        if (hasBirthPlace) {
+            natalResult?.let { res ->
+                NatalChartDisplay(res = res, isFa = isFa, onCopy = {
+                    val formatted = formatNatalExport(res, isFa)
+                    clipboardManager.setText(AnnotatedString(formatted))
+                    Toast.makeText(context, if (isFa) "زایچه نجومی کپی شد" else "Natal chart copied", Toast.LENGTH_SHORT).show()
+                }, onShare = {
+                    val formatted = formatNatalExport(res, isFa)
+                    shareNatal(context, formatted, if (isFa) "زایچه نجومی" else "Natal Chart")
+                })
+            }
+        } else {
+            ChooseCityHint(isFa = isFa)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ChooseCityHint(isFa: Boolean) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(CosmicGold.copy(alpha = 0.08f))
+            .border(1.dp, CosmicGold.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 22.dp)
+            .testTag("hint_choose_city"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                Icons.Default.LocationOn,
+                contentDescription = null,
+                tint = CosmicGold,
+                modifier = Modifier.size(28.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (isFa)
+                    "برای دیدن زایچه، اول شهر محل تولد را جستجو و انتخاب کنید"
+                else
+                    "Search and select the birth city to see the chart",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = CosmicGold,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
