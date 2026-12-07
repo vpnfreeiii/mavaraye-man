@@ -1,40 +1,53 @@
 package com.example.model
 
 /**
- * Data models for the Cosmic Abjad, Esoteric Astrology, and Natal Chart Engine.
- * Strictly focused on classic esoteric sciences (علوم غریبه), astrology, and astronomy.
- * Free of any religious or Abrahamic references.
+ * مدل‌های داده برنامه ماورای من.
+ * اطلاعات نام‌ها فقط داخل برنامه پردازش می‌شوند.
  */
 
 data class LetterBreakdown(
     val character: Char,
     val valueKabir: Int,
     val valueSaghir: Int,
-    val isZeroSpecialLetter: Boolean = false, // گ, چ, پ, ژ
+    val isZeroSpecialLetter: Boolean = false,
     val isTashdid: Boolean = false
 )
 
 enum class NameEnergyType {
-    SAD,       // سعد
-    NAHS,      // نحس
-    UNKNOWN    // نامشخص
+    SAD,
+    NAHS,
+    UNKNOWN
 }
 
+/**
+ * نتیجه محاسبه ابجد.
+ *
+ * نام شخص اجباری است.
+ * نام مادر و نام پدر اختیاری هستند.
+ * اگر هر دو والد وارد شوند، totalCombinedKabir شامل مجموع هر سه نام است.
+ */
 data class AbjadCalculationResult(
     val inputName: String,
     val kabirSum: Int,
     val saghirSum: Int,
     val breakdowns: List<LetterBreakdown>,
+
     val motherName: String? = null,
     val motherKabirSum: Int? = null,
+
+    val fatherName: String? = null,
+    val fatherKabirSum: Int? = null,
+
     val totalCombinedKabir: Int? = null,
     val cosmicProfile: CosmicProfile? = null,
+
     val personNameEnergy: NameEnergyType = NameEnergyType.UNKNOWN,
-    val motherNameEnergy: NameEnergyType? = null
+    val motherNameEnergy: NameEnergyType? = null,
+    val fatherNameEnergy: NameEnergyType? = null
 )
 
 data class CosmicProfile(
-    val zodiacNumber: Int, // 1 to 12 (0 mapped to 12 / Pisces)
+    val zodiacNumber: Int,
     val zodiacNameFa: String,
     val zodiacNameEn: String,
     val zodiacSymbol: String,
@@ -43,7 +56,7 @@ data class CosmicProfile(
     val rulingPlanetFa: String,
     val rulingPlanetEn: String,
     val planetSymbol: String,
-    val temperamentFa: String, // طبع: گرم و خشک، سرد و خشک، etc.
+    val temperamentFa: String,
     val temperamentEn: String,
     val cosmicGemFa: String,
     val cosmicGemEn: String,
@@ -59,8 +72,8 @@ data class CosmicProfile(
 
 data class NameEntry(
     val name: String,
-    val gender: String, // "M" or "F"
-    val origin: String, // "Persian" or "Foreign"
+    val gender: String,
+    val origin: String,
     val abjadKabir: Int
 )
 
@@ -72,7 +85,7 @@ data class CompatibilityResult(
     val mother2: String,
     val profile2: CosmicProfile,
     val totalSum: Int,
-    val harmonyScore: Int, // 0 to 100
+    val harmonyScore: Int,
     val harmonyLevelFa: String,
     val harmonyLevelEn: String,
     val elementalDynamicFa: String,
@@ -82,18 +95,18 @@ data class CompatibilityResult(
 )
 
 data class PlanetaryHour(
-    val index: Int, // 1 to 24 (12 day, 12 night)
+    val index: Int,
     val isDay: Boolean,
-    val hourNumber: Int, // 1 to 12
+    val hourNumber: Int,
     val planetNameFa: String,
     val planetNameEn: String,
     val planetSymbol: String,
     val startTime: String,
     val endTime: String,
     val isCurrent: Boolean,
-    val cosmicEnergyFa: String, // سعد اکبر, سعد اصغر, نحس اکبر, نحس اصغر, ممتزج
-    val cosmicEnergyEn: String, // Great Auspicious, Lesser Auspicious, Low/Volatile, Mixed
-    val energyRating: String, // "high", "medium", "low"
+    val cosmicEnergyFa: String,
+    val cosmicEnergyEn: String,
+    val energyRating: String,
     val recommendedActivitiesFa: List<String>,
     val recommendedActivitiesEn: List<String>
 )
@@ -101,7 +114,7 @@ data class PlanetaryHour(
 data class CalculationHistoryItem(
     val id: String = System.currentTimeMillis().toString(),
     val timestamp: Long = System.currentTimeMillis(),
-    val type: String, // "ABJAD", "COSMIC", "COMPATIBILITY", "REVERSE", "NATAL"
+    val type: String,
     val primaryTitle: String,
     val secondaryTitle: String,
     val valueLabel: String,
@@ -115,8 +128,7 @@ data class AppSettings(
     val countHamzaAsAlef: Boolean = true
 )
 
-// --- Natal Chart / Astro-Seek Models ---
-
+// اطلاعات شهر برای محاسبه زایچه
 data class CityLocation(
     val nameFa: String,
     val nameEn: String,
@@ -129,12 +141,12 @@ data class PlanetPosition(
     val nameFa: String,
     val nameEn: String,
     val symbol: String,
-    val longitude: Double, // 0.0 - 360.0
+    val longitude: Double,
     val zodiacSignFa: String,
     val zodiacSignEn: String,
     val zodiacSymbol: String,
-    val degreeInSign: Double, // 0.0 - 30.0
-    val formattedDegree: String, // e.g. "14° 28'"
+    val degreeInSign: Double,
+    val formattedDegree: String,
     val houseNumber: Int,
     val isRetrograde: Boolean = false
 )
