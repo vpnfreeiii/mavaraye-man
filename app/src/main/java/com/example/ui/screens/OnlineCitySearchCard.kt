@@ -13,16 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,7 +32,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +45,6 @@ import com.example.data.GeoCity
 import com.example.data.GeoCityService
 import com.example.ui.theme.CosmicGold
 import com.example.viewmodel.CosmicViewModel
-import kotlinx.coroutines.launch
 
 /**
  * نگه‌دارنده شهر محل تولد که کاربر انتخاب کرده.
@@ -57,8 +55,22 @@ object BirthPlaceState {
 }
 
 /**
+ * حافظه سریع نتیجه‌ها: هر کلمه‌ای که یک بار جستجو شده، دفعه بعد فوری نمایش داده می‌شود.
+ */
+private object CitySearchCache {
+    private val map = HashMap<String, List<GeoCity>>()
+
+    fun get(key: String): List<GeoCity>? = map[key]
+
+    fun put(key: String, value: List<GeoCity>) {
+        if (map.size > 300) map.clear()
+        map[key] = value
+    }
+}
+
+/**
  * بخش «۳. شهر محل تولد (آنلاین)»
- * تنها راه انتخاب شهر: جستجوی آنلاین در کل شهرهای جهان.
+ * جستجوی زنده و فوری: همزمان با تایپ، نتیجه‌ها می‌آیند و با پاک کردن حروف کم می‌شوند.
  */
 @Composable
 fun OnlineCitySearchCard(
@@ -80,8 +92,6 @@ fun OnlineCitySearchCard(
     var isLoading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    val scope = rememberCoroutineScope()
-
     // با تغییر تاریخ یا ساعت تولد، اختلاف ساعت شهر انتخابی دوباره دقیق محاسبه می‌شود
     LaunchedEffect(pickedGeo, year, month, day, hour, minute) {
         val geo = pickedGeo ?: return@LaunchedEffect
@@ -91,29 +101,45 @@ fun OnlineCitySearchCard(
         }
     }
 
-    val runSearch: () -> Unit = {
+    // جستجوی فوری: بدون هیچ مکثی. با تایپ حرف جدید، جستجوی قبلی خودکار لغو می‌شود
+    LaunchedEffect(query, isFa) {
         val q = query.trim()
         if (q.length < 2) {
-            message = if (isFa) "حداقل ۲ حرف وارد کنید" else "Type at least 2 characters"
-        } else {
-            isLoading = true
+            results = emptyList()
             message = null
-            scope.launch {
-                val res = GeoCityService.search(q, isFa)
-                isLoading = false
-                res.onSuccess { list ->
-                    results = list
-                    if (list.isEmpty()) {
-                        message = if (isFa) "شهری پیدا نشد" else "No city found"
-                    }
-                }.onFailure {
-                    results = emptyList()
-                    message = if (isFa)
-                        "اتصال برقرار نشد. اینترنت یا وی‌پی‌ان را بررسی کنید."
-                    else
-                        "Connection failed. Check your internet or VPN."
-                }
-            }
+            isLoading = false
+            return@LaunchedEffect
+        }
+
+        val key = (if (isFa) "fa|" else "en|") + q.lowercase()
+
+        // اگر قبلاً جستجو شده، فوری از حافظه نمایش بده
+        val cached = CitySearchCache.get(key)
+        if (cached != null) {
+            results = cached
+            isLoading = false
+            message = if (cached.isEmpty()) {
+                if (isFa) "شهری پیدا نشد" else "No city found"
+            } else null
+            return@LaunchedEffect
+        }
+
+        isLoading = true
+        message = null
+        val res = GeoCityService.search(q, isFa)
+        isLoading = false
+        res.onSuccess { list ->
+            CitySearchCache.put(key, list)
+            results = list
+            message = if (list.isEmpty()) {
+                if (isFa) "شهری پیدا نشد" else "No city found"
+            } else null
+        }.onFailure {
+            results = emptyList()
+            message = if (isFa)
+                "اتصال برقرار نشد. اینترنت یا وی‌پی‌ان را بررسی کنید."
+            else
+                "Connection failed. Check your internet or VPN."
         }
     }
 
@@ -178,45 +204,43 @@ fun OnlineCitySearchCard(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // کادر جستجو
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(if (isFa) "نام شهر (فارسی یا انگلیسی)" else "City name") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { runSearch() }),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("input_city_search")
-                )
-                Button(
-                    onClick = runSearch,
-                    enabled = !isLoading,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.testTag("button_city_search")
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+            // کادر جستجوی زنده
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(if (isFa) "نام شهر (فارسی یا انگلیسی)" else "City name") },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                trailingIcon = {
+                    when {
+                        isLoading -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = CosmicGold
                         )
-                    } else {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        query.isNotEmpty() -> IconButton(onClick = { query = "" }) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
-                }
-            }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("input_city_search")
+            )
 
             message?.let {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -229,13 +253,7 @@ fun OnlineCitySearchCard(
             }
 
             if (results.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = if (isFa) "برای انتخاب، روی شهر بزن:" else "Tap a city to select:",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CosmicGold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Column(modifier = Modifier.fillMaxWidth()) {
                     results.forEach { geo ->
@@ -249,9 +267,9 @@ fun OnlineCitySearchCard(
                                 )
                                 .clickable {
                                     BirthPlaceState.picked = geo
+                                    query = ""
                                     results = emptyList()
                                     message = null
-                                    query = ""
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
