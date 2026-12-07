@@ -14,9 +14,16 @@ import com.example.model.NameEnergyType
 import com.example.model.NameEntry
 import com.example.model.NatalChartResult
 import com.example.model.PlanetaryHour
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 enum class AppNavDestination {
@@ -111,6 +118,18 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     private val _historyItems = MutableStateFlow<List<CalculationHistoryItem>>(emptyList())
     val historyItems: StateFlow<List<CalculationHistoryItem>> = _historyItems.asStateFlow()
 
+    // --- History auto-save control ---
+    private val historyScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val saveJobs = HashMap<String, Job>()
+
+    /** تا وقتی کاربر شهر محل تولد را انتخاب نکرده، زایچه در تاریخچه ثبت نمی‌شود */
+    private var natalPlaceChosen = false
+
+    private companion object {
+        /** چند میلی‌ثانیه بعد از آخرین تایپ، نتیجه در تاریخچه ثبت شود */
+        const val HISTORY_SAVE_DELAY_MS = 1200L
+    }
+
     init {
         loadHistory()
         refreshPlanetaryHours()
@@ -118,8 +137,38 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         calculateNatalChart(saveToHistory = false)
     }
 
+    override fun onCleared() {
+        historyScope.cancel()
+        super.onCleared()
+    }
+
     fun navigateTo(destination: AppNavDestination) {
         _currentNav.value = destination
+    }
+
+    // --- History helpers ---
+
+    private fun historyId(type: String, contentKey: String): String {
+        val safeKey = contentKey
+            .replace("::", "-")
+            .trim()
+            .lowercase()
+        return "$type::$safeKey::${System.currentTimeMillis()}"
+    }
+
+    private fun cancelPendingSave(category: String) {
+        saveJobs[category]?.cancel()
+        saveJobs.remove(category)
+    }
+
+    private fun scheduleHistorySave(category: String, build: () -> CalculationHistoryItem?) {
+        saveJobs[category]?.cancel()
+        saveJobs[category] = historyScope.launch {
+            delay(HISTORY_SAVE_DELAY_MS)
+            val item = build() ?: return@launch
+            repository.saveHistoryItem(item)
+            loadHistory()
+        }
     }
 
     // --- Settings Actions ---
@@ -157,6 +206,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         _calcNameInput.value = name
         if (name.isBlank()) {
             _calculationResult.value = null
+            cancelPendingSave("ABJAD")
         } else {
             calculateAbjad()
         }
@@ -177,30 +227,42 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         val result = AbjadEngine.calculateAbjad(name, mother, _settings.value)
         _calculationResult.value = result
 
-        // Auto save to history
+        // ثبت در تاریخچه فقط بعد از اینکه کاربر دست از تایپ برداشت
+        scheduleHistorySave("ABJAD") { buildAbjadHistoryItem() }
+    }
+
+    private fun buildAbjadHistoryItem(): CalculationHistoryItem? {
+        val result = _calculationResult.value ?: return null
+        val name = result.inputName.trim()
+        if (name.isBlank()) return null
+
+        val mother = result.motherName?.trim()?.ifBlank { null }
         val isFa = _settings.value.isPersian
+        val profile = result.cosmicProfile
+
         val title = if (mother != null) {
             if (isFa) "$name (فرزند $mother)" else "$name (child of $mother)"
         } else {
             name
         }
-        val sub = if (result.cosmicProfile != null) {
-            if (isFa) "طالع: ${result.cosmicProfile.zodiacNameFa} | عنصر: ${result.cosmicProfile.elementFa}"
-            else "Zodiac: ${result.cosmicProfile.zodiacNameEn} | Element: ${result.cosmicProfile.elementEn}"
+        val sub = if (profile != null) {
+            if (isFa) "طالع: ${profile.zodiacNameFa} | عنصر: ${profile.elementFa}"
+            else "Zodiac: ${profile.zodiacNameEn} | Element: ${profile.elementEn}"
         } else {
             if (isFa) "ابجد کبیر: ${result.kabirSum} | صغیر: ${result.saghirSum}"
             else "Kabir: ${result.kabirSum} | Saghir: ${result.saghirSum}"
         }
 
-        val item = CalculationHistoryItem(
-            type = if (mother != null) "COSMIC" else "ABJAD",
+        val type = if (mother != null) "COSMIC" else "ABJAD"
+
+        return CalculationHistoryItem(
+            id = historyId(type, name + "|" + (mother ?: "")),
+            type = type,
             primaryTitle = title,
             secondaryTitle = sub,
             valueLabel = "ابجد: ${result.totalCombinedKabir ?: result.kabirSum}",
             formattedResult = buildFormattedSummary(result, isFa)
         )
-        repository.saveHistoryItem(item)
-        loadHistory()
     }
 
     private fun buildFormattedSummary(res: AbjadCalculationResult, isFa: Boolean): String {
@@ -259,6 +321,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectCity(city: CityLocation) {
         _selectedCity.value = city
+        natalPlaceChosen = true
         calculateNatalChart(saveToHistory = true)
     }
 
@@ -273,22 +336,35 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         )
         _natalChartResult.value = res
 
-        if (saveToHistory) {
-            val isFa = _settings.value.isPersian
-            val item = CalculationHistoryItem(
-                type = "NATAL",
-                primaryTitle = if (isFa) "زایچه نجومی (${_selectedCity.value.nameFa})" else "Natal Chart (${_selectedCity.value.nameEn})",
-                secondaryTitle = if (isFa) "طالع: ${res.ascendant.zodiacSignFa} • خورشید: ${res.sunSign.zodiacSignFa}" else "Asc: ${res.ascendant.zodiacSignEn} • Sun: ${res.sunSign.zodiacSignEn}",
-                valueLabel = res.sunSign.zodiacSymbol,
-                formattedResult = if (isFa) {
-                    "زایچه کیهانی (${res.localDateTimeStr})\nمحل: ${res.cityName}\nطالع الصاعد (Ascendant): ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignFa}\nخورشید: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignFa}\nماه: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignFa}\nوسط‌السماء (MC): ${res.midheaven.formattedDegree}\nعنصر غالب: ${res.dominantElementFa}"
-                } else {
-                    "Natal Chart (${res.localDateTimeStr})\nLocation: ${res.cityName}\nAscendant: ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignEn}\nSun: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignEn}\nMoon: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignEn}\nMidheaven (MC): ${res.midheaven.formattedDegree}\nDominant Element: ${res.dominantElementEn}"
-                }
-            )
-            repository.saveHistoryItem(item)
-            loadHistory()
+        if (saveToHistory && natalPlaceChosen) {
+            scheduleHistorySave("NATAL") { buildNatalHistoryItem() }
         }
+    }
+
+    private fun buildNatalHistoryItem(): CalculationHistoryItem? {
+        if (!natalPlaceChosen) return null
+        val res = _natalChartResult.value ?: return null
+        val isFa = _settings.value.isPersian
+        val city = _selectedCity.value
+
+        val key = "${_birthYear.value}-${_birthMonth.value}-${_birthDay.value}-" +
+            "${_birthHour.value}-${_birthMinute.value}|${city.nameEn}"
+
+        return CalculationHistoryItem(
+            id = historyId("NATAL", key),
+            type = "NATAL",
+            primaryTitle = if (isFa) "زایچه نجومی (${city.nameFa})" else "Natal Chart (${city.nameEn})",
+            secondaryTitle = if (isFa)
+                "طالع: ${res.ascendant.zodiacSignFa} • خورشید: ${res.sunSign.zodiacSignFa}"
+            else
+                "Asc: ${res.ascendant.zodiacSignEn} • Sun: ${res.sunSign.zodiacSignEn}",
+            valueLabel = res.sunSign.zodiacSymbol,
+            formattedResult = if (isFa) {
+                "زایچه کیهانی (${res.localDateTimeStr})\nمحل: ${res.cityName}\nطالع الصاعد: ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignFa}\nخورشید: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignFa}\nماه: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignFa}\nوسط‌السماء (MC): ${res.midheaven.formattedDegree}\nعنصر غالب: ${res.dominantElementFa}"
+            } else {
+                "Natal Chart (${res.localDateTimeStr})\nLocation: ${res.cityName}\nAscendant: ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignEn}\nSun: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignEn}\nMoon: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignEn}\nMidheaven (MC): ${res.midheaven.formattedDegree}\nDominant Element: ${res.dominantElementEn}"
+            }
+        )
     }
 
     // --- Name Energy & Reverse Finder Actions ---
@@ -327,25 +403,34 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         if (p1.isNotBlank() && m1.isNotBlank() && p2.isNotBlank() && m2.isNotBlank()) {
             val result = AbjadEngine.calculateCompatibility(p1, m1, p2, m2, _settings.value)
             _compatResult.value = result
-
-            val isFa = _settings.value.isPersian
-            val item = CalculationHistoryItem(
-                type = "COMPATIBILITY",
-                primaryTitle = "$p1 & $p2",
-                secondaryTitle = if (isFa) "سازگاری: ${result.harmonyScore}% (${result.harmonyLevelFa})"
-                else "Compatibility: ${result.harmonyScore}% (${result.harmonyLevelEn})",
-                valueLabel = "${result.harmonyScore}%",
-                formattedResult = if (isFa) {
-                    "سازگاری طالع $p1 و $p2:\nامتیاز هماهنگی: ${result.harmonyScore}%\nسطح: ${result.harmonyLevelFa}\nپویایی عنصری: ${result.elementalDynamicFa}\nتحلیل: ${result.esotericAdviceFa}"
-                } else {
-                    "Compatibility for $p1 & $p2:\nHarmony Score: ${result.harmonyScore}%\nLevel: ${result.harmonyLevelEn}\nDynamics: ${result.elementalDynamicEn}\nInsight: ${result.esotericAdviceEn}"
-                }
-            )
-            repository.saveHistoryItem(item)
-            loadHistory()
+            scheduleHistorySave("COMPATIBILITY") { buildCompatHistoryItem() }
         } else {
             _compatResult.value = null
+            cancelPendingSave("COMPATIBILITY")
         }
+    }
+
+    private fun buildCompatHistoryItem(): CalculationHistoryItem? {
+        val result = _compatResult.value ?: return null
+        val isFa = _settings.value.isPersian
+
+        val key = "${result.person1}|${result.mother1}|${result.person2}|${result.mother2}"
+
+        return CalculationHistoryItem(
+            id = historyId("COMPATIBILITY", key),
+            type = "COMPATIBILITY",
+            primaryTitle = "${result.person1} & ${result.person2}",
+            secondaryTitle = if (isFa)
+                "سازگاری: ${result.harmonyScore}% (${result.harmonyLevelFa})"
+            else
+                "Compatibility: ${result.harmonyScore}% (${result.harmonyLevelEn})",
+            valueLabel = "${result.harmonyScore}%",
+            formattedResult = if (isFa) {
+                "سازگاری طالع ${result.person1} و ${result.person2}:\nامتیاز هماهنگی: ${result.harmonyScore}%\nسطح: ${result.harmonyLevelFa}\nپویایی عنصری: ${result.elementalDynamicFa}\nتحلیل: ${result.esotericAdviceFa}"
+            } else {
+                "Compatibility for ${result.person1} & ${result.person2}:\nHarmony Score: ${result.harmonyScore}%\nLevel: ${result.harmonyLevelEn}\nDynamics: ${result.elementalDynamicEn}\nInsight: ${result.esotericAdviceEn}"
+            }
+        )
     }
 
     // --- Global Refresh State ---
@@ -373,6 +458,8 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun clearAllHistory() {
+        saveJobs.values.forEach { it.cancel() }
+        saveJobs.clear()
         repository.clearHistory()
         loadHistory()
     }
