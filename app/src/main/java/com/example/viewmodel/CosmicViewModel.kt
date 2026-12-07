@@ -2,7 +2,11 @@ package com.example.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.example.data.BirthProfile
+import com.example.data.GeoCity
+import com.example.data.GeoCityService
 import com.example.data.LocalRepository
+import com.example.data.ProfileRepository
 import com.example.engine.AbjadEngine
 import com.example.engine.NatalChartEngine
 import com.example.model.AbjadCalculationResult
@@ -39,6 +43,7 @@ enum class AppNavDestination {
 class CosmicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = LocalRepository(application.applicationContext)
+    private val profileRepository = ProfileRepository(application.applicationContext)
 
     private val _settings = MutableStateFlow(repository.loadSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -89,15 +94,24 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     val birthMinute: StateFlow<Int> = _birthMinute.asStateFlow()
 
     /**
-     * شهر محل تولد.
-     * هیچ شهر پیش‌فرض یا آفلاینی وجود ندارد؛ تا وقتی کاربر از جستجوی آنلاین
-     * شهری انتخاب نکند، مقدار آن null است و هیچ محاسبه‌ای انجام نمی‌شود.
+     * شهر انتخاب‌شده از جستجوی آنلاین.
+     * هیچ شهر آفلاین یا پیش‌فرضی وجود ندارد.
      */
+    private val _pickedGeo = MutableStateFlow<GeoCity?>(null)
+    val pickedGeo: StateFlow<GeoCity?> = _pickedGeo.asStateFlow()
+
     private val _selectedCity = MutableStateFlow<CityLocation?>(null)
     val selectedCity: StateFlow<CityLocation?> = _selectedCity.asStateFlow()
 
     private val _natalChartResult = MutableStateFlow<NatalChartResult?>(null)
     val natalChartResult: StateFlow<NatalChartResult?> = _natalChartResult.asStateFlow()
+
+    // --- Birth Profiles ---
+    private val _profiles = MutableStateFlow<List<BirthProfile>>(emptyList())
+    val profiles: StateFlow<List<BirthProfile>> = _profiles.asStateFlow()
+
+    private val _activeProfileId = MutableStateFlow<String?>(null)
+    val activeProfileId: StateFlow<String?> = _activeProfileId.asStateFlow()
 
     // --- Compatibility State ---
     private val _compatPerson1 = MutableStateFlow("")
@@ -136,7 +150,8 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         loadHistory()
         refreshPlanetaryHours()
         performReverseSearch(110, 0)
-        // زایچه عمداً اینجا محاسبه نمی‌شود، چون هنوز شهری انتخاب نشده است
+        _profiles.value = profileRepository.loadProfiles()
+        restoreLastSession()
     }
 
     override fun onCleared() {
@@ -229,7 +244,6 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         val result = AbjadEngine.calculateAbjad(name, mother, _settings.value)
         _calculationResult.value = result
 
-        // ثبت در تاریخچه فقط بعد از اینکه کاربر دست از تایپ برداشت
         scheduleHistorySave("ABJAD") { buildAbjadHistoryItem() }
     }
 
@@ -308,41 +322,58 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Natal Chart Actions ---
+
     fun updateBirthDate(year: Int, month: Int, day: Int) {
         _birthYear.value = year
         _birthMonth.value = month
         _birthDay.value = day
-        calculateNatalChart(saveToHistory = true)
+        refreshChartFromInputs(saveToHistory = true)
     }
 
     fun updateBirthTime(hour: Int, minute: Int) {
         _birthHour.value = hour
         _birthMinute.value = minute
-        calculateNatalChart(saveToHistory = true)
+        refreshChartFromInputs(saveToHistory = true)
     }
 
     /** تنها راه تعیین شهر: انتخاب از نتایج جستجوی آنلاین */
-    fun selectCity(city: CityLocation) {
-        _selectedCity.value = city
-        calculateNatalChart(saveToHistory = true)
+    fun pickGeoCity(geo: GeoCity?) {
+        _pickedGeo.value = geo
+        if (geo == null) {
+            cancelPendingSave("NATAL")
+            _selectedCity.value = null
+            _natalChartResult.value = null
+            _activeProfileId.value = null
+            profileRepository.saveSession(null)
+            return
+        }
+        refreshChartFromInputs(saveToHistory = true)
     }
 
     /** پاک کردن شهر انتخاب‌شده و در نتیجه پاک شدن زایچه */
     fun clearCity() {
-        cancelPendingSave("NATAL")
-        _selectedCity.value = null
-        _natalChartResult.value = null
+        pickGeoCity(null)
     }
 
-    fun calculateNatalChart(saveToHistory: Boolean = false) {
-        val city = _selectedCity.value
-        if (city == null) {
-            // بدون شهر محل تولد، هیچ زایچه‌ای محاسبه نمی‌شود
+    private fun refreshChartFromInputs(saveToHistory: Boolean) {
+        val geo = _pickedGeo.value
+        if (geo == null) {
+            _selectedCity.value = null
             _natalChartResult.value = null
             return
         }
 
-        val res = NatalChartEngine.calculateNatalChart(
+        val city = GeoCityService.toCityLocation(
+            geo = geo,
+            year = _birthYear.value,
+            month = _birthMonth.value,
+            day = _birthDay.value,
+            hour = _birthHour.value,
+            minute = _birthMinute.value
+        )
+        _selectedCity.value = city
+
+        _natalChartResult.value = NatalChartEngine.calculateNatalChart(
             year = _birthYear.value,
             month = _birthMonth.value,
             day = _birthDay.value,
@@ -350,36 +381,96 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
             minute = _birthMinute.value,
             city = city
         )
-        _natalChartResult.value = res
+
+        persistSession()
 
         if (saveToHistory) {
             scheduleHistorySave("NATAL") { buildNatalHistoryItem() }
         }
     }
 
-    private fun buildNatalHistoryItem(): CalculationHistoryItem? {
-        val city = _selectedCity.value ?: return null
-        val res = _natalChartResult.value ?: return null
-        val isFa = _settings.value.isPersian
+    fun calculateNatalChart(saveToHistory: Boolean = false) {
+        refreshChartFromInputs(saveToHistory)
+    }
 
-        val key = "${_birthYear.value}-${_birthMonth.value}-${_birthDay.value}-" +
-            "${_birthHour.value}-${_birthMinute.value}|${city.nameEn}"
+    // --- Birth Profile Actions ---
 
-        return CalculationHistoryItem(
-            id = historyId("NATAL", key),
-            type = "NATAL",
-            primaryTitle = if (isFa) "زایچه نجومی (${city.nameFa})" else "Natal Chart (${city.nameEn})",
-            secondaryTitle = if (isFa)
-                "طالع: ${res.ascendant.zodiacSignFa} • خورشید: ${res.sunSign.zodiacSignFa}"
-            else
-                "Asc: ${res.ascendant.zodiacSignEn} • Sun: ${res.sunSign.zodiacSignEn}",
-            valueLabel = res.sunSign.zodiacSymbol,
-            formattedResult = if (isFa) {
-                "زایچه کیهانی (${res.localDateTimeStr})\nمحل: ${res.cityName}\nطالع الصاعد: ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignFa}\nخورشید: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignFa}\nماه: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignFa}\nوسط‌السماء (MC): ${res.midheaven.formattedDegree}\nعنصر غالب: ${res.dominantElementFa}"
-            } else {
-                "Natal Chart (${res.localDateTimeStr})\nLocation: ${res.cityName}\nAscendant: ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignEn}\nSun: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignEn}\nMoon: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignEn}\nMidheaven (MC): ${res.midheaven.formattedDegree}\nDominant Element: ${res.dominantElementEn}"
-            }
+    /** ذخیره اطلاعات فعلی با یک نام. اگر همان نام قبلاً بود، به‌روزرسانی می‌شود. */
+    fun saveCurrentProfile(title: String): Boolean {
+        val geo = _pickedGeo.value ?: return false
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return false
+
+        val existingId = profileRepository.findByTitle(cleanTitle)?.id
+        val id = existingId ?: ("p" + System.currentTimeMillis())
+
+        val profile = buildProfile(id = id, title = cleanTitle, geo = geo)
+        _profiles.value = profileRepository.saveProfile(profile)
+        _activeProfileId.value = id
+        profileRepository.saveSession(profile)
+        return true
+    }
+
+    fun loadProfile(profile: BirthProfile) {
+        _birthYear.value = profile.year
+        _birthMonth.value = profile.month
+        _birthDay.value = profile.day
+        _birthHour.value = profile.hour
+        _birthMinute.value = profile.minute
+        _pickedGeo.value = profile.toGeoCity()
+        _activeProfileId.value = profile.id
+        refreshChartFromInputs(saveToHistory = false)
+    }
+
+    fun deleteProfile(id: String) {
+        _profiles.value = profileRepository.deleteProfile(id)
+        if (_activeProfileId.value == id) {
+            _activeProfileId.value = null
+        }
+    }
+
+    private fun buildProfile(id: String, title: String, geo: GeoCity): BirthProfile =
+        BirthProfile(
+            id = id,
+            title = title,
+            year = _birthYear.value,
+            month = _birthMonth.value,
+            day = _birthDay.value,
+            hour = _birthHour.value,
+            minute = _birthMinute.value,
+            cityName = geo.name,
+            admin1 = geo.admin1,
+            country = geo.country,
+            latitude = geo.latitude,
+            longitude = geo.longitude,
+            timezoneId = geo.timezoneId,
+            updatedAt = System.currentTimeMillis()
         )
+
+    /** حافظه خودکار: آخرین وضعیت بدون نیاز به ذخیره دستی نگه داشته می‌شود. */
+    private fun persistSession() {
+        val geo = _pickedGeo.value
+        if (geo == null) {
+            profileRepository.saveSession(null)
+            return
+        }
+        val title = _profiles.value.firstOrNull { it.id == _activeProfileId.value }?.title ?: ""
+        profileRepository.saveSession(
+            buildProfile(id = _activeProfileId.value ?: "session", title = title, geo = geo)
+        )
+    }
+
+    private fun restoreLastSession() {
+        val session = profileRepository.loadSession() ?: return
+        _birthYear.value = session.year
+        _birthMonth.value = session.month
+        _birthDay.value = session.day
+        _birthHour.value = session.hour
+        _birthMinute.value = session.minute
+        _pickedGeo.value = session.toGeoCity()
+        _activeProfileId.value = _profiles.value
+            .firstOrNull { it.id == session.id }?.id
+        refreshChartFromInputs(saveToHistory = false)
     }
 
     // --- Name Energy & Reverse Finder Actions ---
@@ -406,6 +497,31 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun performReverseSearch(target: Int, tolerance: Int) {
         _reverseMatches.value = AbjadEngine.findNamesByReverseAbjad(target, tolerance)
+    }
+
+    private fun buildNatalHistoryItem(): CalculationHistoryItem? {
+        val city = _selectedCity.value ?: return null
+        val res = _natalChartResult.value ?: return null
+        val isFa = _settings.value.isPersian
+
+        val key = "${_birthYear.value}-${_birthMonth.value}-${_birthDay.value}-" +
+            "${_birthHour.value}-${_birthMinute.value}|${city.nameEn}"
+
+        return CalculationHistoryItem(
+            id = historyId("NATAL", key),
+            type = "NATAL",
+            primaryTitle = if (isFa) "زایچه نجومی (${city.nameFa})" else "Natal Chart (${city.nameEn})",
+            secondaryTitle = if (isFa)
+                "طالع: ${res.ascendant.zodiacSignFa} • خورشید: ${res.sunSign.zodiacSignFa}"
+            else
+                "Asc: ${res.ascendant.zodiacSignEn} • Sun: ${res.sunSign.zodiacSignEn}",
+            valueLabel = res.sunSign.zodiacSymbol,
+            formattedResult = if (isFa) {
+                "زایچه کیهانی (${res.localDateTimeStr})\nمحل: ${res.cityName}\nطالع الصاعد: ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignFa}\nخورشید: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignFa}\nماه: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignFa}\nوسط‌السماء (MC): ${res.midheaven.formattedDegree}\nعنصر غالب: ${res.dominantElementFa}"
+            } else {
+                "Natal Chart (${res.localDateTimeStr})\nLocation: ${res.cityName}\nAscendant: ${res.ascendant.formattedDegree} ${res.ascendant.zodiacSignEn}\nSun: ${res.sunSign.formattedDegree} ${res.sunSign.zodiacSignEn}\nMoon: ${res.moonSign.formattedDegree} ${res.moonSign.zodiacSignEn}\nMidheaven (MC): ${res.midheaven.formattedDegree}\nDominant Element: ${res.dominantElementEn}"
+            }
+        )
     }
 
     // --- Compatibility Actions ---
