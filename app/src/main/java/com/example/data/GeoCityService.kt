@@ -4,26 +4,25 @@ import com.example.model.CityLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.GregorianCalendar
+import java.util.Calendar
 import java.util.TimeZone
 
 /**
- * جستجوی آنلاین شهرهای جهان از سرویس رایگان Open-Meteo Geocoding
- * بدون نیاز به کلید API و بدون کتابخانه اضافی.
+ * یک شهر که از سرویس آنلاین Open-Meteo گرفته شده است.
+ * هیچ شهر آفلاینی در برنامه وجود ندارد.
  */
 data class GeoCity(
     val name: String,
-    val country: String,
     val admin1: String,
+    val country: String,
     val latitude: Double,
     val longitude: Double,
     val timezoneId: String
 ) {
+    /** نامی که به کاربر نشان داده می‌شود */
     val displayName: String
         get() = buildString {
             append(name)
@@ -39,68 +38,73 @@ data class GeoCity(
         }
 }
 
+/**
+ * جستجوی آنلاین شهر.
+ * سرویس: Open-Meteo Geocoding (رایگان و بدون کلید).
+ */
 object GeoCityService {
 
-    private const val BASE_URL = "https://geocoding-api.open-meteo.com/v1/search"
-    private const val TIMEOUT_MS = 12000
+    private const val ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search"
 
-    /** جستجوی شهر. در صورت قطعی اینترنت، خطا برمی‌گرداند و برنامه کرش نمی‌کند. */
-    suspend fun search(query: String, isPersian: Boolean): Result<List<GeoCity>> =
+    suspend fun search(query: String, isFa: Boolean): Result<List<GeoCity>> =
         withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
             try {
-                val q = query.trim()
-                if (q.length < 2) return@withContext Result.success(emptyList<GeoCity>())
+                val language = if (isFa) "fa" else "en"
+                val address = ENDPOINT +
+                    "?name=" + URLEncoder.encode(query, "UTF-8") +
+                    "&count=10&language=" + language + "&format=json"
 
-                val lang = if (isPersian) "fa" else "en"
-                val encoded = URLEncoder.encode(q, "UTF-8")
-                val url = URL("$BASE_URL?name=$encoded&count=20&language=$lang&format=json")
-
-                val conn = (url.openConnection() as HttpURLConnection).apply {
+                connection = (URL(address).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = TIMEOUT_MS
-                    readTimeout = TIMEOUT_MS
+                    connectTimeout = 12000
+                    readTimeout = 12000
                     setRequestProperty("Accept", "application/json")
                 }
 
-                try {
-                    if (conn.responseCode !in 200..299) {
-                        return@withContext Result.failure(Exception("HTTP ${conn.responseCode}"))
-                    }
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    return@withContext Result.failure(Exception("HTTP $code"))
+                }
 
-                    val body = BufferedReader(
-                        InputStreamReader(conn.inputStream, "UTF-8")
-                    ).use { it.readText() }
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val root = JSONObject(body)
+                val array = root.optJSONArray("results")
 
-                    val json = JSONObject(body)
-                    val arr = json.optJSONArray("results")
-                        ?: return@withContext Result.success(emptyList<GeoCity>())
+                val list = ArrayList<GeoCity>()
+                if (array != null) {
+                    for (i in 0 until array.length()) {
+                        val item = array.optJSONObject(i) ?: continue
+                        val timezone = item.optString("timezone", "")
+                        val name = item.optString("name", "")
+                        if (timezone.isBlank() || name.isBlank()) continue
 
-                    val out = ArrayList<GeoCity>()
-                    for (i in 0 until arr.length()) {
-                        val o = arr.optJSONObject(i) ?: continue
-                        val tz = o.optString("timezone", "")
-                        if (tz.isBlank()) continue
-                        out.add(
+                        list.add(
                             GeoCity(
-                                name = o.optString("name", ""),
-                                country = o.optString("country", ""),
-                                admin1 = o.optString("admin1", ""),
-                                latitude = o.optDouble("latitude", 0.0),
-                                longitude = o.optDouble("longitude", 0.0),
-                                timezoneId = tz
+                                name = name,
+                                admin1 = item.optString("admin1", ""),
+                                country = item.optString("country", ""),
+                                latitude = item.optDouble("latitude", 0.0),
+                                longitude = item.optDouble("longitude", 0.0),
+                                timezoneId = timezone
                             )
                         )
                     }
-                    Result.success(out as List<GeoCity>)
-                } finally {
-                    conn.disconnect()
                 }
+
+                Result.success(list)
             } catch (e: Exception) {
                 Result.failure(e)
+            } finally {
+                connection?.disconnect()
             }
         }
 
-    /** تبدیل شهر آنلاین به مدل داخلی برنامه، با اختلاف ساعت دقیقِ همان تاریخ تولد. */
+    /**
+     * تبدیل شهر آنلاین به ورودی موتور نجومی.
+     * اختلاف ساعت بر اساس همان تاریخ و ساعت تولد حساب می‌شود،
+     * بنابراین ساعت تابستانی آن سال هم درست اعمال می‌شود.
+     */
     fun toCityLocation(
         geo: GeoCity,
         year: Int,
@@ -109,33 +113,19 @@ object GeoCityService {
         hour: Int,
         minute: Int
     ): CityLocation {
-        val offset = offsetHoursFor(geo.timezoneId, year, month, day, hour, minute)
+        val zone = TimeZone.getTimeZone(geo.timezoneId)
+        val calendar = Calendar.getInstance(zone)
+        calendar.clear()
+        calendar.set(year, month - 1, day, hour, minute, 0)
+
+        val offsetHours = zone.getOffset(calendar.timeInMillis) / 3600000.0
+
         return CityLocation(
             nameFa = geo.displayName,
             nameEn = geo.displayName,
             latitude = geo.latitude,
             longitude = geo.longitude,
-            timezoneOffsetHours = offset
+            timezoneOffsetHours = offsetHours
         )
-    }
-
-    /** اختلاف ساعت با گرینویچ، شامل ساعت تابستانی همان تاریخ. */
-    fun offsetHoursFor(
-        timezoneId: String,
-        year: Int,
-        month: Int,
-        day: Int,
-        hour: Int,
-        minute: Int
-    ): Double {
-        return try {
-            val tz = TimeZone.getTimeZone(timezoneId)
-            val cal = GregorianCalendar(tz)
-            cal.clear()
-            cal.set(year, month - 1, day, hour, minute, 0)
-            tz.getOffset(cal.timeInMillis) / 3600000.0
-        } catch (e: Exception) {
-            0.0
-        }
     }
 }
