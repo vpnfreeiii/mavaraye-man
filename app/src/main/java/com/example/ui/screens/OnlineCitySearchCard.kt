@@ -70,7 +70,7 @@ private object CitySearchCache {
 
 /**
  * بخش «۳. شهر محل تولد (آنلاین)»
- * جستجوی زنده و فوری: همزمان با تایپ، نتیجه‌ها می‌آیند و با پاک کردن حروف کم می‌شوند.
+ * تنها منبع شهر در کل برنامه. هیچ شهر آفلاین یا پیش‌فرضی وجود ندارد.
  */
 @Composable
 fun OnlineCitySearchCard(
@@ -94,7 +94,11 @@ fun OnlineCitySearchCard(
 
     // با تغییر تاریخ یا ساعت تولد، اختلاف ساعت شهر انتخابی دوباره دقیق محاسبه می‌شود
     LaunchedEffect(pickedGeo, year, month, day, hour, minute) {
-        val geo = pickedGeo ?: return@LaunchedEffect
+        val geo = pickedGeo
+        if (geo == null) {
+            viewModel.clearCity()
+            return@LaunchedEffect
+        }
         val newCity = GeoCityService.toCityLocation(geo, year, month, day, hour, minute)
         if (newCity != selectedCity) {
             viewModel.selectCity(newCity)
@@ -192,12 +196,14 @@ fun OnlineCitySearchCard(
                             color = CosmicGold,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = "GMT " + String.format("%+.1f", selectedCity.timezoneOffsetHours),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        selectedCity?.let { city ->
+                            Text(
+                                text = "GMT " + String.format("%+.1f", city.timezoneOffsetHours),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
