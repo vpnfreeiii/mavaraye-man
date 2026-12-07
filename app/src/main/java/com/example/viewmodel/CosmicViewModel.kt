@@ -88,8 +88,13 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     private val _birthMinute = MutableStateFlow(0)
     val birthMinute: StateFlow<Int> = _birthMinute.asStateFlow()
 
-    private val _selectedCity = MutableStateFlow(NatalChartEngine.PRESET_CITIES[0])
-    val selectedCity: StateFlow<CityLocation> = _selectedCity.asStateFlow()
+    /**
+     * شهر محل تولد.
+     * هیچ شهر پیش‌فرض یا آفلاینی وجود ندارد؛ تا وقتی کاربر از جستجوی آنلاین
+     * شهری انتخاب نکند، مقدار آن null است و هیچ محاسبه‌ای انجام نمی‌شود.
+     */
+    private val _selectedCity = MutableStateFlow<CityLocation?>(null)
+    val selectedCity: StateFlow<CityLocation?> = _selectedCity.asStateFlow()
 
     private val _natalChartResult = MutableStateFlow<NatalChartResult?>(null)
     val natalChartResult: StateFlow<NatalChartResult?> = _natalChartResult.asStateFlow()
@@ -122,9 +127,6 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     private val historyScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val saveJobs = HashMap<String, Job>()
 
-    /** تا وقتی کاربر شهر محل تولد را انتخاب نکرده، زایچه در تاریخچه ثبت نمی‌شود */
-    private var natalPlaceChosen = false
-
     private companion object {
         /** چند میلی‌ثانیه بعد از آخرین تایپ، نتیجه در تاریخچه ثبت شود */
         const val HISTORY_SAVE_DELAY_MS = 1200L
@@ -134,7 +136,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         loadHistory()
         refreshPlanetaryHours()
         performReverseSearch(110, 0)
-        calculateNatalChart(saveToHistory = false)
+        // زایچه عمداً اینجا محاسبه نمی‌شود، چون هنوز شهری انتخاب نشده است
     }
 
     override fun onCleared() {
@@ -319,33 +321,46 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         calculateNatalChart(saveToHistory = true)
     }
 
+    /** تنها راه تعیین شهر: انتخاب از نتایج جستجوی آنلاین */
     fun selectCity(city: CityLocation) {
         _selectedCity.value = city
-        natalPlaceChosen = true
         calculateNatalChart(saveToHistory = true)
     }
 
+    /** پاک کردن شهر انتخاب‌شده و در نتیجه پاک شدن زایچه */
+    fun clearCity() {
+        cancelPendingSave("NATAL")
+        _selectedCity.value = null
+        _natalChartResult.value = null
+    }
+
     fun calculateNatalChart(saveToHistory: Boolean = false) {
+        val city = _selectedCity.value
+        if (city == null) {
+            // بدون شهر محل تولد، هیچ زایچه‌ای محاسبه نمی‌شود
+            _natalChartResult.value = null
+            return
+        }
+
         val res = NatalChartEngine.calculateNatalChart(
             year = _birthYear.value,
             month = _birthMonth.value,
             day = _birthDay.value,
             hour = _birthHour.value,
             minute = _birthMinute.value,
-            city = _selectedCity.value
+            city = city
         )
         _natalChartResult.value = res
 
-        if (saveToHistory && natalPlaceChosen) {
+        if (saveToHistory) {
             scheduleHistorySave("NATAL") { buildNatalHistoryItem() }
         }
     }
 
     private fun buildNatalHistoryItem(): CalculationHistoryItem? {
-        if (!natalPlaceChosen) return null
+        val city = _selectedCity.value ?: return null
         val res = _natalChartResult.value ?: return null
         val isFa = _settings.value.isPersian
-        val city = _selectedCity.value
 
         val key = "${_birthYear.value}-${_birthMonth.value}-${_birthDay.value}-" +
             "${_birthHour.value}-${_birthMinute.value}|${city.nameEn}"
