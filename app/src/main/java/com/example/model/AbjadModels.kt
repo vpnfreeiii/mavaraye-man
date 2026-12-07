@@ -22,9 +22,11 @@ enum class NameEnergyType {
 /**
  * نتیجه محاسبه ابجد.
  *
- * نام شخص اجباری است.
- * نام مادر و نام پدر اختیاری هستند.
- * اگر هر دو والد وارد شوند، totalCombinedKabir شامل مجموع هر سه نام است.
+ * totalCombinedKabir = ابجد نام شخص + ابجد نام مادر
+ * این عدد مبنای طالع سنتی است و نام پدر در آن وارد نمی‌شود.
+ *
+ * threeNameTotalKabir = ابجد شخص + مادر + پدر
+ * این عدد فقط یک جمع عددی است و در طالع استفاده نمی‌شود.
  */
 data class AbjadCalculationResult(
     val inputName: String,
@@ -39,6 +41,8 @@ data class AbjadCalculationResult(
     val fatherKabirSum: Int? = null,
 
     val totalCombinedKabir: Int? = null,
+    val threeNameTotalKabir: Int? = null,
+
     val cosmicProfile: CosmicProfile? = null,
 
     val personNameEnergy: NameEnergyType = NameEnergyType.UNKNOWN,
