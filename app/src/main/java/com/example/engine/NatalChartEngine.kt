@@ -17,33 +17,16 @@ import kotlin.math.tan
 
 /**
  * موتور محاسبه زایچه نجومی.
+ *
+ * هیچ فهرست شهر آفلاینی در این فایل وجود ندارد.
+ * مختصات و منطقه زمانی فقط از شهری می‌آید که کاربر در بخش
+ * «۳. شهر محل تولد (آنلاین)» جستجو و انتخاب کرده است.
+ *
  * موقعیت سیارات بر پایه المان‌های مداری رسمی JPL و سری استاندارد ماه محاسبه می‌شود.
  * خانه‌ها به روش پلاسیدوس (Placidus) محاسبه می‌شوند؛
  * در عرض‌های قطبی (بالای ۶۶ درجه) خودکار به روش خانه مساوی برمی‌گردد.
  */
 object NatalChartEngine {
-
-    val PRESET_CITIES = listOf(
-        CityLocation("تهران (ایران)", "Tehran (Iran)", 35.6892, 51.3890, 3.5),
-        CityLocation("اصفهان (ایران)", "Isfahan (Iran)", 32.6546, 51.6680, 3.5),
-        CityLocation("شیراز (ایران)", "Shiraz (Iran)", 29.5926, 52.5836, 3.5),
-        CityLocation("تبریز (ایران)", "Tabriz (Iran)", 38.0800, 46.2919, 3.5),
-        CityLocation("مشهد (ایران)", "Mashhad (Iran)", 36.2605, 59.6168, 3.5),
-        CityLocation("اهواز (ایران)", "Ahvaz (Iran)", 31.3183, 48.6706, 3.5),
-        CityLocation("رشت (ایران)", "Rasht (Iran)", 37.2808, 49.5832, 3.5),
-        CityLocation("یزد (ایران)", "Yazd (Iran)", 31.8974, 54.3569, 3.5),
-        CityLocation("کرمان (ایران)", "Kerman (Iran)", 30.2839, 57.0834, 3.5),
-        CityLocation("کرمانشاه (ایران)", "Kermanshah (Iran)", 34.3142, 47.0650, 3.5),
-        CityLocation("دبی (امارات)", "Dubai (UAE)", 25.2048, 55.2708, 4.0),
-        CityLocation("استانبول (ترکیه)", "Istanbul (Turkey)", 41.0082, 28.9784, 3.0),
-        CityLocation("لندن (انگلستان)", "London (UK)", 51.5074, -0.1278, 0.0),
-        CityLocation("پاریس (فرانسه)", "Paris (France)", 48.8566, 2.3522, 1.0),
-        CityLocation("نیویورک (آمریکا)", "New York (USA)", 40.7128, -74.0060, -5.0),
-        CityLocation("لس آنجلس (آمریکا)", "Los Angeles (USA)", 34.0522, -118.2437, -8.0),
-        CityLocation("تورنتو (کانادا)", "Toronto (Canada)", 43.6532, -79.3832, -5.0),
-        CityLocation("سیدنی (استرالیا)", "Sydney (Australia)", -33.8688, 151.2093, 10.0),
-        CityLocation("توکیو (ژاپن)", "Tokyo (Japan)", 35.6762, 139.6503, 9.0)
-    )
 
     private val ZODIAC_SIGNS = listOf(
         Triple("حمل", "Aries", "♈"),
