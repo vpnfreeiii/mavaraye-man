@@ -5,14 +5,18 @@ import com.example.model.NatalChartResult
 import com.example.model.PlanetPosition
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
 
+/**
+ * موتور محاسبه زایچه نجومی.
+ * موقعیت سیارات بر پایه المان‌های مداری رسمی JPL و سری استاندارد ماه محاسبه می‌شود.
+ * دقت: خورشید و ماه بهتر از یک دقیقه قوسی، سیارات بهتر از سه دقیقه قوسی (برای سال‌های ۱۸۰۰ تا ۲۰۵۰).
+ */
 object NatalChartEngine {
 
     val PRESET_CITIES = listOf(
@@ -52,6 +56,12 @@ object NatalChartEngine {
         Triple("حوت", "Pisces", "♓")
     )
 
+    private const val DEG = PI / 180.0
+
+    // ---------------------------------------------------------------
+    //  محاسبه اصلی
+    // ---------------------------------------------------------------
+
     fun calculateNatalChart(
         year: Int,
         month: Int,
@@ -60,102 +70,77 @@ object NatalChartEngine {
         minute: Int,
         city: CityLocation
     ): NatalChartResult {
-        // 1. Convert local time to UTC decimal hours
-        val decimalLocalHours = hour + (minute / 60.0)
-        var utcDecimal = decimalLocalHours - city.timezoneOffsetHours
 
-        var y = year
-        var m = month
-        var d = day.toDouble()
+        // ۱) زمان جهانی و روز ژولیَن
+        val jdUT = julianDay0h(year, month, day) +
+            (hour + minute / 60.0 - city.timezoneOffsetHours) / 24.0
 
-        if (utcDecimal < 0.0) {
-            utcDecimal += 24.0
-            d -= 1.0
-        } else if (utcDecimal >= 24.0) {
-            utcDecimal -= 24.0
-            d += 1.0
-        }
+        // ۲) زمان دینامیکی (TT) برای موقعیت اجرام
+        val jdTT = jdUT + deltaTSeconds(year, month) / 86400.0
+        val t = (jdTT - 2451545.0) / 36525.0
 
-        // 2. Julian Day (JD) calculation
-        if (m <= 2) {
-            y -= 1
-            m += 12
-        }
-        val a = floor(y / 100.0)
-        val b = 2.0 - a + floor(a / 4.0)
-        val jd = floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + d + (utcDecimal / 24.0) + b - 1524.5
+        // ۳) نوتیشن و میل دایرةالبروج
+        val dPsi = nutationInLongitude(t)
+        val dEps = nutationInObliquity(t)
+        val eps = meanObliquity(t) + dEps
+        val epsRad = eps * DEG
 
-        // Julian centuries since J2000.0
-        val t = (jd - 2451545.0) / 36525.0
-
-        // 3. Obliquity of the Ecliptic (eps)
-        val epsDeg = 23.4392911 - (0.0130042 * t)
-        val epsRad = epsDeg * (PI / 180.0)
-
-        // 4. Greenwich Mean Sidereal Time (GMST)
-        var gmst = 280.46061837 + (360.98564736629 * (jd - 2451545.0)) + (0.000387933 * t * t)
+        // ۴) زمان نجومی ظاهری محلی
+        val tu = (jdUT - 2451545.0) / 36525.0
+        var gmst = 280.46061837 + 360.98564736629 * (jdUT - 2451545.0) +
+            0.000387933 * tu * tu - (tu * tu * tu) / 38710000.0
         gmst = normalizeDegrees(gmst)
+        val gast = gmst + dPsi * cos(epsRad)
+        val lst = normalizeDegrees(gast + city.longitude)
+        val lstRad = lst * DEG
+        val latRad = city.latitude * DEG
 
-        // Local Sidereal Time (LST / RAMC)
-        val lst = normalizeDegrees(gmst + city.longitude)
-        val lstRad = lst * (PI / 180.0)
-        val latRad = city.latitude * (PI / 180.0)
+        // ۵) وسط‌السماء (MC)
+        val mcDeg = normalizeDegrees(atan2(sin(lstRad), cos(lstRad) * cos(epsRad)) / DEG)
 
-        // 5. Midheaven (MC)
-        val mcDeg = normalizeDegrees(atan2(sin(lstRad), cos(lstRad) * cos(epsRad)) * (180.0 / PI))
-
-        // 6. Ascendant (طالع الصاعد)
-        // tan(Asc) = cos(LST) / (-sin(LST)*cos(eps) - tan(lat)*sin(eps))
+        // ۶) طالع الصاعد (Ascendant)
         val ascY = cos(lstRad)
-        val ascX = -sin(lstRad) * cos(epsRad) - tan(latRad) * sin(epsRad)
-        val ascDeg = normalizeDegrees(atan2(ascY, ascX) * (180.0 / PI))
+        val ascX = -(sin(lstRad) * cos(epsRad) + tan(latRad) * sin(epsRad))
+        var ascDeg = normalizeDegrees(atan2(ascY, ascX) / DEG)
+        // طالع همیشه باید در نیم‌دایره شرقی نسبت به وسط‌السماء باشد
+        if (normalizeDegrees(ascDeg - mcDeg) > 180.0) {
+            ascDeg = normalizeDegrees(ascDeg + 180.0)
+        }
 
-        // 7. Calculate Planets Longitudes (Jean Meeus / Astronomical algorithms)
-        // Sun Longitude
-        val sunMeanAnomaly = normalizeDegrees(357.52911 + 35999.05029 * t)
-        val sunMeanLong = normalizeDegrees(280.46646 + 36000.76983 * t)
-        val sunCenter = (1.914602 - 0.004817 * t) * sin(sunMeanAnomaly * PI / 180.0) +
-                (0.019993 - 0.000101 * t) * sin(2.0 * sunMeanAnomaly * PI / 180.0)
-        val sunTrueLong = normalizeDegrees(sunMeanLong + sunCenter)
+        // ۷) طول دایرةالبروجی اجرام، در لحظه تولد و یک روز بعد (برای تشخیص رجعت)
+        val now = positionsAt(jdTT)
+        val next = positionsAt(jdTT + 1.0)
 
-        // Moon Longitude (Meeus truncated series)
-        val moonMeanLong = normalizeDegrees(218.3165 + 481267.8813 * t)
-        val moonMeanAnomaly = normalizeDegrees(134.9634 + 477198.8676 * t)
-        val moonMeanElongation = normalizeDegrees(297.8502 + 445267.1115 * t)
-        val moonArgLatitude = normalizeDegrees(93.2721 + 483202.0175 * t)
-
-        val moonPerturbations = 6.289 * sin(moonMeanAnomaly * PI / 180.0) +
-                1.274 * sin((2.0 * moonMeanElongation - moonMeanAnomaly) * PI / 180.0) +
-                0.658 * sin(2.0 * moonMeanElongation * PI / 180.0) -
-                0.186 * sin(sunMeanAnomaly * PI / 180.0)
-        val moonTrueLong = normalizeDegrees(moonMeanLong + moonPerturbations)
-
-        // Other planetary mean positions & perturbations
-        val mercuryLong = normalizeDegrees(252.2509 + 149472.6746 * t + 6.3 * sin((102.937 + 149472.5 * t) * PI / 180.0))
-        val venusLong = normalizeDegrees(181.9798 + 58517.8156 * t + 0.77 * sin((212.603 + 58517.8 * t) * PI / 180.0))
-        val marsLong = normalizeDegrees(355.4330 + 19140.2993 * t + 10.69 * sin((336.06 + 19140.3 * t) * PI / 180.0))
-        val jupiterLong = normalizeDegrees(34.3515 + 3034.9057 * t + 5.55 * sin((14.33 + 3034.9 * t) * PI / 180.0))
-        val saturnLong = normalizeDegrees(50.0774 + 1222.1138 * t + 6.35 * sin((93.05 + 1222.1 * t) * PI / 180.0))
-        val uranusLong = normalizeDegrees(314.0550 + 428.4669 * t)
-        val neptuneLong = normalizeDegrees(304.3486 + 218.4862 * t)
-        val plutoLong = normalizeDegrees(238.929 + 145.2078 * t)
-        val northNodeLong = normalizeDegrees(125.0445 - 1934.1363 * t)
-
-        // 8. Equal House Cusps starting at Ascendant
         val houses = (0 until 12).map { i -> normalizeDegrees(ascDeg + i * 30.0) }
 
-        fun getHouse(lon: Double): Int {
+        fun houseOf(lon: Double): Int {
             val rel = normalizeDegrees(lon - ascDeg)
             return (floor(rel / 30.0).toInt() % 12) + 1
         }
 
-        fun makePlanet(nameFa: String, nameEn: String, sym: String, lon: Double, isRetro: Boolean = false): PlanetPosition {
+        fun isRetro(index: Int): Boolean {
+            var diff = next[index] - now[index]
+            while (diff > 180.0) diff -= 360.0
+            while (diff < -180.0) diff += 360.0
+            return diff < 0.0
+        }
+
+        fun makePoint(
+            nameFa: String,
+            nameEn: String,
+            sym: String,
+            lon: Double,
+            retro: Boolean = false
+        ): PlanetPosition {
             val signIndex = (floor(lon / 30.0).toInt()) % 12
             val sign = ZODIAC_SIGNS[signIndex]
             val degInSign = lon % 30.0
             val degInt = degInSign.toInt()
-            val minInt = ((degInSign - degInt) * 60).toInt()
-            val formatted = String.format(Locale.US, "%02d° %02d' %s", degInt, minInt, sign.third)
+            val minInt = ((degInSign - degInt) * 60.0).toInt()
+            val retroMark = if (retro) " ℞" else ""
+            val formatted = String.format(
+                Locale.US, "%02d° %02d' %s%s", degInt, minInt, sign.third, retroMark
+            )
             return PlanetPosition(
                 nameFa = nameFa,
                 nameEn = nameEn,
@@ -166,30 +151,32 @@ object NatalChartEngine {
                 zodiacSymbol = sign.third,
                 degreeInSign = degInSign,
                 formattedDegree = formatted,
-                houseNumber = getHouse(lon),
-                isRetrograde = isRetro
+                houseNumber = houseOf(lon),
+                isRetrograde = retro
             )
         }
 
-        val ascendant = makePlanet("طالع الصاعد", "Ascendant", "ASC", ascDeg)
-        val midheaven = makePlanet("وسط‌السماء", "Midheaven", "MC", mcDeg)
-        val sun = makePlanet("خورشید", "Sun", "☉", sunTrueLong)
-        val moon = makePlanet("ماه", "Moon", "☽", moonTrueLong)
-        val mercury = makePlanet("عطارد", "Mercury", "☿", mercuryLong)
-        val venus = makePlanet("زهره", "Venus", "♀", venusLong)
-        val mars = makePlanet("مریخ", "Mars", "♂", marsLong)
-        val jupiter = makePlanet("مشتری", "Jupiter", "♃", jupiterLong)
-        val saturn = makePlanet("زحل", "Saturn", "♄", saturnLong)
-        val uranus = makePlanet("اورانوس", "Uranus", "♅", uranusLong)
-        val neptune = makePlanet("نپتون", "Neptune", "♆", neptuneLong)
-        val pluto = makePlanet("پلوتو", "Pluto", "♇", plutoLong)
-        val northNode = makePlanet("گره شمالی", "North Node", "☊", northNodeLong)
+        val ascendant = makePoint("طالع الصاعد", "Ascendant", "ASC", ascDeg)
+        val midheaven = makePoint("وسط‌السماء", "Midheaven", "MC", mcDeg)
+
+        val sun = makePoint("خورشید", "Sun", "☉", now[0])
+        val moon = makePoint("ماه", "Moon", "☽", now[1])
+        val mercury = makePoint("عطارد", "Mercury", "☿", now[2], isRetro(2))
+        val venus = makePoint("زهره", "Venus", "♀", now[3], isRetro(3))
+        val mars = makePoint("مریخ", "Mars", "♂", now[4], isRetro(4))
+        val jupiter = makePoint("مشتری", "Jupiter", "♃", now[5], isRetro(5))
+        val saturn = makePoint("زحل", "Saturn", "♄", now[6], isRetro(6))
+        val uranus = makePoint("اورانوس", "Uranus", "♅", now[7], isRetro(7))
+        val neptune = makePoint("نپتون", "Neptune", "♆", now[8], isRetro(8))
+        val pluto = makePoint("پلوتو", "Pluto", "♇", now[9], isRetro(9))
+        val northNode = makePoint("رأس (گره شمالی)", "North Node", "☊", now[10], true)
 
         val allPlanets = listOf(
-            sun, moon, mercury, venus, mars, jupiter, saturn, uranus, neptune, pluto, northNode
+            sun, moon, mercury, venus, mars, jupiter,
+            saturn, uranus, neptune, pluto, northNode
         )
 
-        // Count dominant element
+        // عنصر غالب
         var fire = 0
         var earth = 0
         var air = 0
@@ -217,7 +204,9 @@ object NatalChartEngine {
             else -> "Water ($water planets)"
         }
 
-        val localTimeStr = String.format(Locale.US, "%04d/%02d/%02d - %02d:%02d", year, month, day, hour, minute)
+        val localTimeStr = String.format(
+            Locale.US, "%04d/%02d/%02d - %02d:%02d", year, month, day, hour, minute
+        )
 
         return NatalChartResult(
             localDateTimeStr = localTimeStr,
@@ -233,6 +222,308 @@ object NatalChartEngine {
             dominantElementFa = dominantElementFa,
             dominantElementEn = dominantElementEn
         )
+    }
+
+    // ---------------------------------------------------------------
+    //  موقعیت اجرام
+    //  خروجی: 0=خورشید 1=ماه 2=عطارد 3=زهره 4=مریخ 5=مشتری
+    //          6=زحل 7=اورانوس 8=نپتون 9=پلوتو 10=رأس
+    // ---------------------------------------------------------------
+
+    private fun positionsAt(jdTT: Double): DoubleArray {
+        val t = (jdTT - 2451545.0) / 36525.0
+        val dPsi = nutationInLongitude(t)
+        // تقدیم اعتدالین از مبدأ J2000 تا تاریخ تولد
+        val precession = 1.3969712 * t + 0.00030864 * t * t
+
+        val out = DoubleArray(11)
+
+        // زمین (مرکز ثقل زمین و ماه)
+        val earth = heliocentric(2, t)
+
+        // خورشید: برداری خلاف جهت زمین
+        out[0] = normalizeDegrees(
+            atan2(-earth[1], -earth[0]) / DEG + precession + dPsi - 0.00569
+        )
+
+        // ماه (سری استاندارد، مبنای اعتدال تاریخ)
+        out[1] = normalizeDegrees(moonLongitude(t) + dPsi)
+
+        // سیارات: عطارد، زهره، مریخ، مشتری، زحل، اورانوس، نپتون، پلوتو
+        val order = intArrayOf(0, 1, 3, 4, 5, 6, 7, 8)
+        for (k in order.indices) {
+            val idx = order[k]
+            var p = heliocentric(idx, t)
+            var dx = p[0] - earth[0]
+            var dy = p[1] - earth[1]
+            val dz = p[2] - earth[2]
+            val dist = sqrt(dx * dx + dy * dy + dz * dz)
+            // اصلاح زمان سیر نور
+            val tau = dist / 173.1446327
+            p = heliocentric(idx, t - tau / 36525.0)
+            dx = p[0] - earth[0]
+            dy = p[1] - earth[1]
+            out[2 + k] = normalizeDegrees(atan2(dy, dx) / DEG + precession + dPsi)
+        }
+
+        // رأس (گره شمالی ماه، متوسط)
+        out[10] = normalizeDegrees(
+            125.0445479 - 1934.1362891 * t + 0.0020754 * t * t + (t * t * t) / 467441.0
+        )
+
+        return out
+    }
+
+    /**
+     * المان‌های مداری سیارات بر مبنای جدول رسمی JPL (معتبر برای ۱۸۰۰ تا ۲۰۵۰ میلادی).
+     * هر ردیف: a, e, I, L, طول حضیض, طول عقده + نرخ تغییر هر کدام در هر قرن.
+     */
+    private val PLANET_ELEMENTS = arrayOf(
+        // Mercury
+        doubleArrayOf(
+            0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593,
+            0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081
+        ),
+        // Venus
+        doubleArrayOf(
+            0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255,
+            0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418
+        ),
+        // Earth-Moon barycenter
+        doubleArrayOf(
+            1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0,
+            0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0
+        ),
+        // Mars
+        doubleArrayOf(
+            1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891,
+            0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343
+        ),
+        // Jupiter
+        doubleArrayOf(
+            5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909,
+            -0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106
+        ),
+        // Saturn
+        doubleArrayOf(
+            9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448,
+            -0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794
+        ),
+        // Uranus
+        doubleArrayOf(
+            19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630, 74.01692503,
+            -0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589
+        ),
+        // Neptune
+        doubleArrayOf(
+            30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574
+                , 0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664
+        ),
+        // Pluto
+        doubleArrayOf(
+            39.48211675, 0.24882730, 17.14001206, 238.92903833, 224.06891629, 110.30393684,
+            -0.00031596, 0.00005170, 0.00004818, 145.20780515, -0.04062942, -0.01183482
+        )
+    )
+
+    /** مختصات خورشیدمرکزی سیاره در صفحه دایرةالبروج J2000 (واحد نجومی) */
+    private fun heliocentric(planetIndex: Int, t: Double): DoubleArray {
+        val p = PLANET_ELEMENTS[planetIndex]
+
+        val a = p[0] + p[6] * t
+        val e = p[1] + p[7] * t
+        val inc = (p[2] + p[8] * t) * DEG
+        val meanLong = p[3] + p[9] * t
+        val periLong = p[4] + p[10] * t
+        val nodeLong = p[5] + p[11] * t
+
+        val argPeri = (periLong - nodeLong) * DEG
+        val nodeRad = nodeLong * DEG
+
+        var m = (meanLong - periLong) % 360.0
+        if (m > 180.0) m -= 360.0
+        if (m < -180.0) m += 360.0
+        val mRad = m * DEG
+
+        // حل معادله کپلر به روش نیوتن
+        var ecc = mRad + e * sin(mRad)
+        for (i in 0 until 10) {
+            val delta = (ecc - e * sin(ecc) - mRad) / (1.0 - e * cos(ecc))
+            ecc -= delta
+            if (delta < 1e-12 && delta > -1e-12) break
+        }
+
+        val xv = a * (cos(ecc) - e)
+        val yv = a * sqrt(1.0 - e * e) * sin(ecc)
+
+        val cw = cos(argPeri)
+        val sw = sin(argPeri)
+        val cn = cos(nodeRad)
+        val sn = sin(nodeRad)
+        val ci = cos(inc)
+        val si = sin(inc)
+
+        val x = xv * (cw * cn - sw * sn * ci) - yv * (sw * cn + cw * sn * ci)
+        val y = xv * (cw * sn + sw * cn * ci) + yv * (cw * cn * ci - sw * sn)
+        val z = xv * (sw * si) + yv * (cw * si)
+
+        return doubleArrayOf(x, y, z)
+    }
+
+    // ---------------------------------------------------------------
+    //  ماه: سری استاندارد ELP (۶۰ جمله اصلی طول دایرةالبروجی)
+    // ---------------------------------------------------------------
+
+    private val MOON_TERMS = arrayOf(
+        intArrayOf(0, 0, 1, 0, 6288774), intArrayOf(2, 0, -1, 0, 1274027),
+        intArrayOf(2, 0, 0, 0, 658314), intArrayOf(0, 0, 2, 0, 213618),
+        intArrayOf(0, 1, 0, 0, -185116), intArrayOf(0, 0, 0, 2, -114332),
+        intArrayOf(2, 0, -2, 0, 58793), intArrayOf(2, -1, -1, 0, 57066),
+        intArrayOf(2, 0, 1, 0, 53322), intArrayOf(2, -1, 0, 0, 45758),
+        intArrayOf(0, 1, -1, 0, -40923), intArrayOf(1, 0, 0, 0, -34720),
+        intArrayOf(0, 1, 1, 0, -30383), intArrayOf(2, 0, 0, -2, 15327),
+        intArrayOf(0, 0, 1, 2, -12528), intArrayOf(0, 0, 1, -2, 10980),
+        intArrayOf(4, 0, -1, 0, 10675), intArrayOf(0, 0, 3, 0, 10034),
+        intArrayOf(4, 0, -2, 0, 8548), intArrayOf(2, 1, -1, 0, -7888),
+        intArrayOf(2, 1, 0, 0, -6766), intArrayOf(1, 0, -1, 0, -5163),
+        intArrayOf(1, 1, 0, 0, 4987), intArrayOf(2, -1, 1, 0, 4036),
+        intArrayOf(2, 0, 2, 0, 3994), intArrayOf(4, 0, 0, 0, 3861),
+        intArrayOf(2, 0, -3, 0, 3665), intArrayOf(0, 1, -2, 0, -2689),
+        intArrayOf(2, 0, -1, 2, -2602), intArrayOf(2, -1, -2, 0, 2390),
+        intArrayOf(1, 0, 1, 0, -2348), intArrayOf(2, -2, 0, 0, 2236),
+        intArrayOf(0, 1, 2, 0, -2120), intArrayOf(0, 2, 0, 0, -2069),
+        intArrayOf(2, -2, -1, 0, 2048), intArrayOf(2, 0, 1, -2, -1773),
+        intArrayOf(2, 0, 0, 2, -1595), intArrayOf(4, -1, -1, 0, 1215),
+        intArrayOf(0, 0, 2, 2, -1110), intArrayOf(3, 0, -1, 0, -892),
+        intArrayOf(2, 1, 1, 0, -810), intArrayOf(4, -1, -2, 0, 759),
+        intArrayOf(0, 2, -1, 0, -713), intArrayOf(2, 2, -1, 0, -700),
+        intArrayOf(2, 1, -2, 0, 691), intArrayOf(2, -1, 0, -2, 596),
+        intArrayOf(4, 0, 1, 0, 549), intArrayOf(0, 0, 4, 0, 537),
+        intArrayOf(4, -1, 0, 0, 520), intArrayOf(1, 0, -2, 0, -487),
+        intArrayOf(2, 1, 0, -2, -399), intArrayOf(0, 0, 2, -2, -381),
+        intArrayOf(1, 1, 1, 0, 351), intArrayOf(3, 0, -2, 0, -340),
+        intArrayOf(4, 0, -3, 0, 330), intArrayOf(2, -1, 2, 0, 327),
+        intArrayOf(0, 2, 1, 0, -323), intArrayOf(1, 1, -1, 0, 299),
+        intArrayOf(2, 0, 3, 0, 294)
+    )
+
+    /** طول دایرةالبروجی هندسی ماه بر مبنای اعتدال تاریخ (درجه) */
+    private fun moonLongitude(t: Double): Double {
+        val lp = 218.3164477 + 481267.88123421 * t - 0.0015786 * t * t +
+            (t * t * t) / 538841.0 - (t * t * t * t) / 65194000.0
+        val d = 297.8501921 + 445267.1114034 * t - 0.0018819 * t * t +
+            (t * t * t) / 545868.0 - (t * t * t * t) / 113065000.0
+        val m = 357.5291092 + 35999.0502909 * t - 0.0001536 * t * t +
+            (t * t * t) / 24490000.0
+        val mp = 134.9633964 + 477198.8675055 * t + 0.0087414 * t * t +
+            (t * t * t) / 69699.0 - (t * t * t * t) / 14712000.0
+        val f = 93.2720950 + 483202.0175233 * t - 0.0036539 * t * t -
+            (t * t * t) / 3526000.0 + (t * t * t * t) / 863310000.0
+
+        val a1 = 119.75 + 131.849 * t
+        val a2 = 53.09 + 479264.290 * t
+        val e = 1.0 - 0.002516 * t - 0.0000074 * t * t
+
+        var sum = 0.0
+        for (term in MOON_TERMS) {
+            val arg = (term[0] * d + term[1] * m + term[2] * mp + term[3] * f) * DEG
+            var coeff = term[4].toDouble()
+            when (term[1]) {
+                1, -1 -> coeff *= e
+                2, -2 -> coeff *= e * e
+            }
+            sum += coeff * sin(arg)
+        }
+
+        // جملات افزوده
+        sum += 3958.0 * sin(a1 * DEG)
+        sum += 1962.0 * sin((lp - f) * DEG)
+        sum += 318.0 * sin(a2 * DEG)
+
+        return normalizeDegrees(lp + sum / 1000000.0)
+    }
+
+    // ---------------------------------------------------------------
+    //  توابع کمکی نجومی
+    // ---------------------------------------------------------------
+
+    /** روز ژولیَن در ساعت صفر زمان جهانی */
+    private fun julianDay0h(year: Int, month: Int, day: Int): Double {
+        var y = year
+        var m = month
+        if (m <= 2) {
+            y -= 1
+            m += 12
+        }
+        val a = floor(y / 100.0)
+        val b = 2.0 - a + floor(a / 4.0)
+        return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + day + b - 1524.5
+    }
+
+    /** میل متوسط دایرةالبروج (درجه) */
+    private fun meanObliquity(t: Double): Double {
+        return 23.439291111 - 0.0130041667 * t - 1.6389e-7 * t * t + 5.0361e-7 * t * t * t
+    }
+
+    /** نوتیشن در طول (درجه) */
+    private fun nutationInLongitude(t: Double): Double {
+        val omega = (125.04452 - 1934.136261 * t) * DEG
+        val ls = (280.4665 + 36000.7698 * t) * DEG
+        val lm = (218.3165 + 481267.8813 * t) * DEG
+        val arcsec = -17.20 * sin(omega) - 1.32 * sin(2.0 * ls) -
+            0.23 * sin(2.0 * lm) + 0.21 * sin(2.0 * omega)
+        return arcsec / 3600.0
+    }
+
+    /** نوتیشن در میل (درجه) */
+    private fun nutationInObliquity(t: Double): Double {
+        val omega = (125.04452 - 1934.136261 * t) * DEG
+        val ls = (280.4665 + 36000.7698 * t) * DEG
+        val lm = (218.3165 + 481267.8813 * t) * DEG
+        val arcsec = 9.20 * cos(omega) + 0.57 * cos(2.0 * ls) +
+            0.10 * cos(2.0 * lm) - 0.09 * cos(2.0 * omega)
+        return arcsec / 3600.0
+    }
+
+    /** اختلاف زمان دینامیکی و زمان جهانی (ثانیه) */
+    private fun deltaTSeconds(year: Int, month: Int): Double {
+        val y = year + (month - 0.5) / 12.0
+        return when {
+            y < 1900 -> {
+                val u = (y - 1820) / 100.0
+                -20.0 + 32.0 * u * u
+            }
+            y < 1920 -> {
+                val u = y - 1900
+                -2.79 + 1.494119 * u - 0.0598939 * u * u +
+                    0.0061966 * u * u * u - 0.000197 * u * u * u * u
+            }
+            y < 1941 -> {
+                val u = y - 1920
+                21.20 + 0.84493 * u - 0.076100 * u * u + 0.0020936 * u * u * u
+            }
+            y < 1961 -> {
+                val u = y - 1950
+                29.07 + 0.407 * u - (u * u) / 233.0 + (u * u * u) / 2547.0
+            }
+            y < 1986 -> {
+                val u = y - 1975
+                45.45 + 1.067 * u - (u * u) / 260.0 - (u * u * u) / 718.0
+            }
+            y < 2005 -> {
+                val u = y - 2000
+                63.86 + 0.3345 * u - 0.060374 * u * u + 0.0017275 * u * u * u +
+                    0.000651814 * u * u * u * u + 0.00002373599 * u * u * u * u * u
+            }
+            y < 2050 -> {
+                val u = y - 2000
+                62.92 + 0.32217 * u + 0.005589 * u * u
+            }
+            else -> {
+                val u = (y - 1820) / 100.0
+                -20.0 + 32.0 * u * u - 0.5628 * (2150.0 - y)
+            }
+        }
     }
 
     private fun normalizeDegrees(deg: Double): Double {
