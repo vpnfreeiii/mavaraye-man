@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,8 +52,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -68,8 +74,27 @@ import com.example.ui.theme.CosmicPurple
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.ElementWater
 import com.example.viewmodel.CosmicViewModel
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
+
+// --- رنگ عناصر چهارگانه برای حلقه برج‌ها (مستقل از تم) ---
+private val WheelFire = Color(0xFFE2574C)
+private val WheelEarth = Color(0xFF4CAF50)
+private val WheelAir = Color(0xFFF2C94C)
+private val WheelWater = Color(0xFF4C8CE2)
+
+private val ZODIAC_GLYPHS = listOf(
+    "♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"
+)
+
+private fun elementColor(signIndex: Int): Color = when (signIndex % 4) {
+    0 -> WheelFire
+    1 -> WheelEarth
+    2 -> WheelAir
+    else -> WheelWater
+}
 
 /** تبدیل ارقام فارسی و عربی به ارقام انگلیسی */
 private fun normalizeDigits(input: String): String {
@@ -589,6 +614,9 @@ private fun NatalChartDisplay(
     onCopy: () -> Unit,
     onShare: () -> Unit
 ) {
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val aspects = remember(res) { computeAspects(res.planets.take(10)) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -644,13 +672,16 @@ private fun NatalChartDisplay(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                    .border(1.dp, CosmicGold.copy(alpha = 0.4f), CircleShape),
+                    .aspectRatio(1f),
                 contentAlignment = Alignment.Center
             ) {
-                NatalWheelCanvas(res = res)
+                NatalWheelCanvas(
+                    res = res,
+                    aspects = aspects,
+                    onSurface = onSurface,
+                    gold = CosmicGold,
+                    purple = CosmicPurple
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -703,6 +734,42 @@ private fun NatalChartDisplay(
                 }
             }
 
+            // --- فهرست آسپکت‌ها (اتصالات و نظرات) ---
+            if (aspects.isNotEmpty()) {
+                Divider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+                Text(
+                    text = if (isFa) "اتصالات و نظرات (آسپکت‌ها):" else "Aspects:",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val planets = res.planets
+                aspects.sortedBy { it.orb }.chunked(2).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { asp ->
+                            AspectChip(
+                                left = planets[asp.i].symbol,
+                                right = planets[asp.j].symbol,
+                                asp = asp,
+                                isFa = isFa,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(
@@ -732,6 +799,44 @@ private fun NatalChartDisplay(
                     Text(text = if (isFa) "اشتراک‌گذاری" else "Share")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AspectChip(
+    left: String,
+    right: String,
+    asp: ChartAspect,
+    isFa: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val color = aspectColor(asp.kind)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(color.copy(alpha = 0.12f))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$left ${asp.kind.glyph} $right",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+            Text(
+                text = (if (isFa) asp.kind.faName else asp.kind.enName) + "  " +
+                    String.format("%.0f°", asp.orb),
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -812,74 +917,535 @@ private fun PlanetPositionRow(
     }
 }
 
-@Composable
-private fun NatalWheelCanvas(res: NatalChartResult) {
-    Canvas(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val outerRadius = size.width / 2f - 4.dp.toPx()
-        val innerRadius = outerRadius * 0.65f
-        val coreRadius = outerRadius * 0.28f
+// ======================================================================
+//  چرخ نجومی حرفه‌ای (شبیه astro-seek)
+// ======================================================================
 
+private enum class AspectKind(
+    val angle: Double,
+    val orb: Double,
+    val glyph: String,
+    val faName: String,
+    val enName: String
+) {
+    CONJUNCTION(0.0, 8.0, "☌", "مقارنه", "Conjunction"),
+    SEXTILE(60.0, 6.0, "⚹", "تسدیس", "Sextile"),
+    SQUARE(90.0, 7.0, "□", "تربیع", "Square"),
+    TRINE(120.0, 8.0, "△", "تثلیث", "Trine"),
+    OPPOSITION(180.0, 8.0, "☍", "مقابله", "Opposition")
+}
+
+private data class ChartAspect(
+    val i: Int,
+    val j: Int,
+    val kind: AspectKind,
+    val orb: Double
+)
+
+private fun aspectColor(kind: AspectKind): Color = when (kind) {
+    AspectKind.OPPOSITION, AspectKind.SQUARE -> Color(0xFFE2574C)
+    AspectKind.TRINE -> Color(0xFF2F80ED)
+    AspectKind.SEXTILE -> Color(0xFF27AE60)
+    AspectKind.CONJUNCTION -> Color(0xFF9B51E0)
+}
+
+private fun computeAspects(planets: List<PlanetPosition>): List<ChartAspect> {
+    val result = mutableListOf<ChartAspect>()
+
+    for (i in planets.indices) {
+        for (j in i + 1 until planets.size) {
+            var distance = abs(planets[i].longitude - planets[j].longitude) % 360.0
+            if (distance > 180.0) distance = 360.0 - distance
+
+            val matched = AspectKind.entries
+                .map { kind -> kind to abs(distance - kind.angle) }
+                .filter { (kind, orb) -> orb <= kind.orb }
+                .minByOrNull { it.second }
+
+            if (matched != null) {
+                result.add(
+                    ChartAspect(
+                        i = i,
+                        j = j,
+                        kind = matched.first,
+                        orb = matched.second
+                    )
+                )
+            }
+        }
+    }
+
+    return result
+}
+
+private fun normalizeAngle(value: Double): Double {
+    var result = value % 360.0
+    if (result < 0.0) result += 360.0
+    return result
+}
+
+/**
+ * سیاره‌هایی که به هم نزدیک‌اند کمی از هم فاصله می‌گیرند تا نمادهایشان
+ * روی هم نیفتد. خط راهنما همچنان جای واقعی سیاره را نشان می‌دهد.
+ */
+private fun spreadPlanetLongitudes(
+    planets: List<PlanetPosition>,
+    minimumGap: Double = 7.5
+): List<Double> {
+    if (planets.size <= 1) return planets.map { it.longitude }
+
+    val sortedIndices = planets.indices.sortedBy { planets[it].longitude }
+
+    // بزرگ‌ترین فضای خالی پیدا می‌شود تا نقطه شروع چیدمان آنجا باشد.
+    var largestGap = -1.0
+    var startPosition = 0
+
+    for (position in sortedIndices.indices) {
+        val current = planets[sortedIndices[position]].longitude
+        val nextPosition = (position + 1) % sortedIndices.size
+        val next = planets[sortedIndices[nextPosition]].longitude +
+            if (nextPosition == 0) 360.0 else 0.0
+        val gap = next - current
+
+        if (gap > largestGap) {
+            largestGap = gap
+            startPosition = nextPosition
+        }
+    }
+
+    val ordered = List(sortedIndices.size) { offset ->
+        sortedIndices[(startPosition + offset) % sortedIndices.size]
+    }
+
+    val unwrapped = DoubleArray(ordered.size)
+    for (i in ordered.indices) {
+        var value = planets[ordered[i]].longitude
+        if (i > 0) {
+            while (value < unwrapped[i - 1]) value += 360.0
+        }
+        unwrapped[i] = value
+    }
+
+    val displayed = unwrapped.copyOf()
+
+    // چند بار از ابتدا و انتها تنظیم می‌کنیم تا فاصله‌ها متعادل شوند.
+    repeat(4) {
+        for (i in 1 until displayed.size) {
+            val gap = displayed[i] - displayed[i - 1]
+            if (gap < minimumGap) {
+                val shift = (minimumGap - gap) / 2.0
+                displayed[i - 1] -= shift
+                displayed[i] += shift
+            }
+        }
+
+        for (i in displayed.size - 2 downTo 0) {
+            val gap = displayed[i + 1] - displayed[i]
+            if (gap < minimumGap) {
+                val shift = (minimumGap - gap) / 2.0
+                displayed[i] -= shift
+                displayed[i + 1] += shift
+            }
+        }
+    }
+
+    val output = MutableList(planets.size) { 0.0 }
+    ordered.forEachIndexed { position, originalIndex ->
+        output[originalIndex] = normalizeAngle(displayed[position])
+    }
+    return output
+}
+
+private fun polarPoint(
+    center: Offset,
+    radius: Float,
+    longitude: Double,
+    ascendantLongitude: Double
+): Offset {
+    val angle = Math.toRadians(
+        180.0 - normalizeAngle(longitude - ascendantLongitude)
+    )
+    return Offset(
+        x = center.x + radius * cos(angle).toFloat(),
+        y = center.y - radius * sin(angle).toFloat()
+    )
+}
+
+private fun DrawScope.drawCenteredText(
+    text: String,
+    point: Offset,
+    color: Color,
+    textSize: Float,
+    bold: Boolean = false
+) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color.toArgb()
+        this.textSize = textSize
+        this.textAlign = Paint.Align.CENTER
+        this.typeface = if (bold) {
+            Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        } else {
+            Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        }
+    }
+
+    val baseline = point.y - (paint.ascent() + paint.descent()) / 2f
+    drawContext.canvas.nativeCanvas.drawText(text, point.x, baseline, paint)
+}
+
+@Composable
+private fun NatalWheelCanvas(
+    res: NatalChartResult,
+    aspects: List<ChartAspect>,
+    onSurface: Color,
+    gold: Color,
+    purple: Color
+) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(4.dp)
+    ) {
+        val diameter = min(size.width, size.height)
+        val center = Offset(size.width / 2f, size.height / 2f)
+
+        val outerRadius = diameter * 0.485f
+        val zodiacInnerRadius = outerRadius * 0.79f
+        val planetRadius = outerRadius * 0.665f
+        val planetInnerRadius = outerRadius * 0.565f
+        val aspectRadius = outerRadius * 0.475f
+
+        val zodiacBandWidth = outerRadius - zodiacInnerRadius
+        val zodiacBandMiddle = zodiacInnerRadius + zodiacBandWidth / 2f
+        val ascendantLongitude = res.ascendant.longitude
+
+        val outerTopLeft = Offset(
+            center.x - zodiacBandMiddle,
+            center.y - zodiacBandMiddle
+        )
+        val outerArcSize = Size(
+            zodiacBandMiddle * 2f,
+            zodiacBandMiddle * 2f
+        )
+
+        // زمینه اصلی چرخ
         drawCircle(
-            color = Color(0xFFF5C542),
+            color = onSurface.copy(alpha = 0.035f),
+            radius = outerRadius,
+            center = center
+        )
+
+        // حلقه رنگی دوازده برج
+        for (signIndex in 0 until 12) {
+            val startLongitude = signIndex * 30.0
+            val startAngle = normalizeAngle(
+                startLongitude - ascendantLongitude + 180.0
+            ).toFloat()
+
+            drawArc(
+                color = elementColor(signIndex).copy(alpha = 0.22f),
+                startAngle = startAngle,
+                sweepAngle = 30f,
+                useCenter = false,
+                topLeft = outerTopLeft,
+                size = outerArcSize,
+                style = Stroke(width = zodiacBandWidth)
+            )
+        }
+
+        // دایره‌های اصلی
+        drawCircle(
+            color = onSurface.copy(alpha = 0.72f),
             radius = outerRadius,
             center = center,
-            style = Stroke(width = 2.dp.toPx())
+            style = Stroke(width = 1.4.dp.toPx())
         )
         drawCircle(
-            color = Color(0xFF8B5CF6).copy(alpha = 0.4f),
-            radius = innerRadius,
+            color = onSurface.copy(alpha = 0.55f),
+            radius = zodiacInnerRadius,
             center = center,
             style = Stroke(width = 1.dp.toPx())
         )
         drawCircle(
-            color = Color(0xFFF5C542).copy(alpha = 0.3f),
-            radius = coreRadius,
+            color = onSurface.copy(alpha = 0.22f),
+            radius = planetInnerRadius,
             center = center,
-            style = Stroke(width = 1.dp.toPx())
+            style = Stroke(width = 0.8.dp.toPx())
+        )
+        drawCircle(
+            color = onSurface.copy(alpha = 0.18f),
+            radius = aspectRadius,
+            center = center,
+            style = Stroke(width = 0.7.dp.toPx())
         )
 
-        val asc = res.ascendant.longitude.toFloat()
-        for (i in 0 until 12) {
-            val angleDeg = (180f - (i * 30f)) * (Math.PI.toFloat() / 180f)
-            val pOuter = Offset(center.x + outerRadius * cos(angleDeg), center.y - outerRadius * sin(angleDeg))
-            val pInner = Offset(center.x + coreRadius * cos(angleDeg), center.y - coreRadius * sin(angleDeg))
+        // درجه‌بندی هر ۵ درجه
+        for (degree in 0 until 360 step 5) {
+            val tickLength = when {
+                degree % 30 == 0 -> zodiacBandWidth * 0.32f
+                degree % 10 == 0 -> zodiacBandWidth * 0.22f
+                else -> zodiacBandWidth * 0.13f
+            }
+
+            val outerPoint = polarPoint(
+                center,
+                outerRadius,
+                degree.toDouble(),
+                ascendantLongitude
+            )
+            val innerPoint = polarPoint(
+                center,
+                outerRadius - tickLength,
+                degree.toDouble(),
+                ascendantLongitude
+            )
+
             drawLine(
-                color = Color.White.copy(alpha = 0.2f),
-                start = pInner,
-                end = pOuter,
+                color = onSurface.copy(
+                    alpha = if (degree % 30 == 0) 0.75f else 0.38f
+                ),
+                start = outerPoint,
+                end = innerPoint,
+                strokeWidth = if (degree % 30 == 0) {
+                    1.2.dp.toPx()
+                } else {
+                    0.65.dp.toPx()
+                }
+            )
+        }
+
+        // مرز و نماد هر برج
+        for (signIndex in 0 until 12) {
+            val boundaryLongitude = signIndex * 30.0
+            val boundaryOuter = polarPoint(
+                center,
+                outerRadius,
+                boundaryLongitude,
+                ascendantLongitude
+            )
+            val boundaryInner = polarPoint(
+                center,
+                zodiacInnerRadius,
+                boundaryLongitude,
+                ascendantLongitude
+            )
+
+            drawLine(
+                color = onSurface.copy(alpha = 0.62f),
+                start = boundaryInner,
+                end = boundaryOuter,
                 strokeWidth = 1.dp.toPx()
             )
-        }
 
-        drawLine(
-            color = Color(0xFF10B981),
-            start = Offset(center.x - outerRadius, center.y),
-            end = Offset(center.x + outerRadius, center.y),
-            strokeWidth = 2.5.dp.toPx()
-        )
+            val glyphPoint = polarPoint(
+                center,
+                zodiacBandMiddle,
+                boundaryLongitude + 15.0,
+                ascendantLongitude
+            )
 
-        drawLine(
-            color = Color(0xFF8B5CF6),
-            start = Offset(center.x, center.y - outerRadius),
-            end = Offset(center.x, center.y + outerRadius),
-            strokeWidth = 2.dp.toPx()
-        )
-
-        res.planets.forEachIndexed { idx, p ->
-            val relAngle = (180f - (p.longitude.toFloat() - asc)) * (Math.PI.toFloat() / 180f)
-            val dist = innerRadius + ((outerRadius - innerRadius) * ((idx % 3 + 1) / 4f))
-            val pt = Offset(center.x + dist * cos(relAngle), center.y - dist * sin(relAngle))
-            drawCircle(
-                color = Color(0xFFF5C542),
-                radius = 3.5.dp.toPx(),
-                center = pt
+            drawCenteredText(
+                text = ZODIAC_GLYPHS[signIndex],
+                point = glyphPoint,
+                color = elementColor(signIndex),
+                textSize = diameter * 0.050f,
+                bold = true
             )
         }
+
+        // خطوط آسپکت، پشت خطوط خانه‌ها
+        val aspectPlanets = res.planets.take(10)
+        aspects.forEach { aspect ->
+            if (aspect.i < aspectPlanets.size && aspect.j < aspectPlanets.size) {
+                val first = polarPoint(
+                    center,
+                    aspectRadius,
+                    aspectPlanets[aspect.i].longitude,
+                    ascendantLongitude
+                )
+                val second = polarPoint(
+                    center,
+                    aspectRadius,
+                    aspectPlanets[aspect.j].longitude,
+                    ascendantLongitude
+                )
+
+                drawLine(
+                    color = aspectColor(aspect.kind).copy(alpha = 0.72f),
+                    start = first,
+                    end = second,
+                    strokeWidth = when (aspect.kind) {
+                        AspectKind.OPPOSITION,
+                        AspectKind.SQUARE -> 1.15.dp.toPx()
+                        else -> 0.9.dp.toPx()
+                    }
+                )
+            }
+        }
+
+        // خطوط واقعی خانه‌های پلاسیدوس
+        res.houses.forEachIndexed { index, cuspLongitude ->
+            val end = polarPoint(
+                center,
+                zodiacInnerRadius,
+                cuspLongitude,
+                ascendantLongitude
+            )
+
+            val isAscAxis = index == 0 || index == 6
+            val isMcAxis = index == 3 || index == 9
+
+            val lineColor = when {
+                isAscAxis -> gold
+                isMcAxis -> purple
+                else -> onSurface.copy(alpha = 0.38f)
+            }
+
+            drawLine(
+                color = lineColor,
+                start = center,
+                end = end,
+                strokeWidth = when {
+                    isAscAxis -> 2.1.dp.toPx()
+                    isMcAxis -> 1.8.dp.toPx()
+                    else -> 0.75.dp.toPx()
+                }
+            )
+
+            val nextCusp = res.houses[(index + 1) % res.houses.size]
+            val houseSpan = normalizeAngle(nextCusp - cuspLongitude)
+            val middleLongitude = normalizeAngle(cuspLongitude + houseSpan / 2.0)
+            val numberPoint = polarPoint(
+                center,
+                aspectRadius * 0.86f,
+                middleLongitude,
+                ascendantLongitude
+            )
+
+            drawCenteredText(
+                text = (index + 1).toString(),
+                point = numberPoint,
+                color = onSurface.copy(alpha = 0.75f),
+                textSize = diameter * 0.027f,
+                bold = true
+            )
+        }
+
+        // برچسب محور طالع و وسط‌السماء
+        val acPoint = polarPoint(
+            center,
+            outerRadius * 0.91f,
+            res.ascendant.longitude,
+            ascendantLongitude
+        )
+        drawCenteredText(
+            text = "AC",
+            point = acPoint,
+            color = gold,
+            textSize = diameter * 0.030f,
+            bold = true
+        )
+
+        val mcPoint = polarPoint(
+            center,
+            outerRadius * 0.91f,
+            res.midheaven.longitude,
+            ascendantLongitude
+        )
+        drawCenteredText(
+            text = "MC",
+            point = mcPoint,
+            color = purple,
+            textSize = diameter * 0.030f,
+            bold = true
+        )
+
+        // نماد سیارات با جلوگیری از هم‌پوشانی
+        val displayedLongitudes = spreadPlanetLongitudes(res.planets)
+
+        res.planets.forEachIndexed { index, planet ->
+            val trueOuterPoint = polarPoint(
+                center,
+                zodiacInnerRadius - 1.5.dp.toPx(),
+                planet.longitude,
+                ascendantLongitude
+            )
+            val trueInnerPoint = polarPoint(
+                center,
+                planetInnerRadius,
+                planet.longitude,
+                ascendantLongitude
+            )
+            val displayedPoint = polarPoint(
+                center,
+                planetRadius,
+                displayedLongitudes[index],
+                ascendantLongitude
+            )
+
+            // خط کوتاه محل واقعی سیاره روی دایرةالبروج
+            drawLine(
+                color = gold.copy(alpha = 0.82f),
+                start = trueOuterPoint,
+                end = trueInnerPoint,
+                strokeWidth = 0.85.dp.toPx()
+            )
+
+            // خط راهنما از محل واقعی تا نماد جابه‌جا شده
+            drawLine(
+                color = onSurface.copy(alpha = 0.42f),
+                start = trueInnerPoint,
+                end = displayedPoint,
+                strokeWidth = 0.65.dp.toPx()
+            )
+
+            drawCircle(
+                color = gold,
+                radius = 1.8.dp.toPx(),
+                center = trueOuterPoint
+            )
+
+            val planetSymbol = planet.symbol +
+                if (planet.isRetrograde) "℞" else ""
+
+            drawCenteredText(
+                text = planetSymbol,
+                point = Offset(
+                    displayedPoint.x,
+                    displayedPoint.y - diameter * 0.012f
+                ),
+                color = onSurface,
+                textSize = diameter * 0.044f,
+                bold = true
+            )
+
+            drawCenteredText(
+                text = "${planet.degreeInSign.toInt()}°",
+                point = Offset(
+                    displayedPoint.x,
+                    displayedPoint.y + diameter * 0.031f
+                ),
+                color = gold,
+                textSize = diameter * 0.022f,
+                bold = true
+            )
+        }
+
+        // مرکز تمیز چارت
+        drawCircle(
+            color = onSurface.copy(alpha = 0.10f),
+            radius = 2.dp.toPx(),
+            center = center
+        )
     }
 }
 
-private fun formatNatalExport(res: NatalChartResult, isFa: Boolean): String {
+private fun formatNatalExport(
+    res: NatalChartResult,
+    isFa: Boolean
+): String {
+    val aspects = computeAspects(res.planets.take(10))
+
     return buildString {
         if (isFa) {
             appendLine("✧ شناسنامه زایچه نجومی ✧")
@@ -891,8 +1457,24 @@ private fun formatNatalExport(res: NatalChartResult, isFa: Boolean): String {
             appendLine("وسط‌السماء (MC): ${res.midheaven.formattedDegree} ${res.midheaven.zodiacSignFa}")
             appendLine("عنصر غالب: ${res.dominantElementFa}")
             appendLine("--- موقعیت کواکب ---")
+
             res.planets.forEach {
-                appendLine("${it.symbol} ${it.nameFa}: ${it.formattedDegree} ${it.zodiacSignFa} (خانه ${it.houseNumber})")
+                appendLine(
+                    "${it.symbol} ${it.nameFa}: ${it.formattedDegree} " +
+                        "${it.zodiacSignFa} (خانه ${it.houseNumber})"
+                )
+            }
+
+            if (aspects.isNotEmpty()) {
+                appendLine("--- اتصالات و نظرات ---")
+                aspects.sortedBy { it.orb }.forEach { aspect ->
+                    val first = res.planets[aspect.i]
+                    val second = res.planets[aspect.j]
+                    appendLine(
+                        "${first.symbol} ${aspect.kind.glyph} ${second.symbol}: " +
+                            "${aspect.kind.faName}، خطا ${String.format("%.1f", aspect.orb)}°"
+                    )
+                }
             }
         } else {
             appendLine("✧ Natal Chart Report ✧")
@@ -904,14 +1486,34 @@ private fun formatNatalExport(res: NatalChartResult, isFa: Boolean): String {
             appendLine("Midheaven (MC): ${res.midheaven.formattedDegree} ${res.midheaven.zodiacSignEn}")
             appendLine("Dominant Element: ${res.dominantElementEn}")
             appendLine("--- Planetary Positions ---")
+
             res.planets.forEach {
-                appendLine("${it.symbol} ${it.nameEn}: ${it.formattedDegree} ${it.zodiacSignEn} (House ${it.houseNumber})")
+                appendLine(
+                    "${it.symbol} ${it.nameEn}: ${it.formattedDegree} " +
+                        "${it.zodiacSignEn} (House ${it.houseNumber})"
+                )
+            }
+
+            if (aspects.isNotEmpty()) {
+                appendLine("--- Aspects ---")
+                aspects.sortedBy { it.orb }.forEach { aspect ->
+                    val first = res.planets[aspect.i]
+                    val second = res.planets[aspect.j]
+                    appendLine(
+                        "${first.symbol} ${aspect.kind.glyph} ${second.symbol}: " +
+                            "${aspect.kind.enName}, orb ${String.format("%.1f", aspect.orb)}°"
+                    )
+                }
             }
         }
     }
 }
 
-private fun shareNatal(context: Context, text: String, subject: String) {
+private fun shareNatal(
+    context: Context,
+    text: String,
+    subject: String
+) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, subject)
