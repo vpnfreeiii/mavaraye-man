@@ -40,6 +40,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.engine.TraditionalZodiac
 import com.example.model.AbjadCalculationResult
 import com.example.model.NameEnergyType
 import com.example.ui.theme.CosmicGold
@@ -49,7 +50,8 @@ import com.example.ui.theme.LowFrequencyNahsRed
 import com.example.ui.theme.NeutralMotaadelAmber
 
 /**
- * کارت نمایش ابجد سه نام: شخص، مادر، پدر.
+ * کارت اعداد: ابجد نام شخص، مادر و پدر.
+ * نام پدر فقط در بخش اعداد و سعد و نحس دیده می‌شود.
  */
 @Composable
 fun ThreeNameResultCard(
@@ -129,59 +131,45 @@ fun ThreeNameResultCard(
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                 )
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(CosmicGold.copy(alpha = 0.1f))
-                        .border(
-                            1.dp,
-                            CosmicGold.copy(alpha = 0.4f),
-                            RoundedCornerShape(14.dp)
-                        )
-                        .padding(14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (isPersian) {
-                                "مجموع ابجد نام‌ها (مبنای طالع)"
-                            } else {
-                                "Total Abjad (Zodiac Base)"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                SumBox(
+                    title = if (isPersian) {
+                        "مجموع نام شخص و مادر (مبنای طالع)"
+                    } else {
+                        "Person + Mother (Zodiac Base)"
+                    },
+                    value = result.totalCombinedKabir,
+                    formula = "${result.kabirSum} + ${result.motherKabirSum ?: 0} = ${result.totalCombinedKabir}",
+                    note = null,
+                    color = CosmicGold
+                )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                if (result.threeNameTotalKabir != null && result.fatherKabirSum != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                        Text(
-                            text = result.totalCombinedKabir.toString(),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = CosmicGold
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            text = buildSumFormula(result, isPersian),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    SumBox(
+                        title = if (isPersian) {
+                            "مجموع هر سه نام"
+                        } else {
+                            "Total of All Three Names"
+                        },
+                        value = result.threeNameTotalKabir,
+                        formula = "${result.kabirSum} + ${result.motherKabirSum ?: 0} + ${result.fatherKabirSum} = ${result.threeNameTotalKabir}",
+                        note = if (isPersian) {
+                            "این عدد فقط جمع ابجد است و در تعیین طالع استفاده نمی‌شود."
+                        } else {
+                            "This number is only an Abjad sum and is not used for the zodiac."
+                        },
+                        color = CosmicPurple
+                    )
                 }
             } else {
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                     text = if (isPersian) {
-                        "برای استخراج طالع، نام مادر یا نام پدر را هم وارد کنید."
+                        "برای استخراج طالع، نام مادر را وارد کنید. روش سنتی فقط نام شخص و نام مادر را می‌پذیرد."
                     } else {
-                        "Enter the mother's or father's name to get the zodiac profile."
+                        "Enter the mother's name to get the zodiac. The traditional method uses only the person and the mother."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 11.sp,
@@ -201,11 +189,7 @@ fun ThreeNameResultCard(
                         clipboardManager.setText(AnnotatedString(text))
                         Toast.makeText(
                             context,
-                            if (isPersian) {
-                                "گزارش کپی شد"
-                            } else {
-                                "Report copied"
-                            },
+                            if (isPersian) "گزارش کپی شد" else "Report copied",
                             Toast.LENGTH_SHORT
                         ).show()
                     },
@@ -250,6 +234,68 @@ fun ThreeNameResultCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(if (isPersian) "اشتراک" else "Share")
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SumBox(
+    title: String,
+    value: Int,
+    formula: String,
+    note: String?,
+    color: Color
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(color.copy(alpha = 0.1f))
+            .border(
+                1.dp,
+                color.copy(alpha = 0.4f),
+                RoundedCornerShape(14.dp)
+            )
+            .padding(14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = formula,
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (note != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -332,25 +378,6 @@ private fun NameValueRow(
     }
 }
 
-private fun buildSumFormula(
-    result: AbjadCalculationResult,
-    isPersian: Boolean
-): String {
-    val parts = mutableListOf<String>()
-    parts.add(result.kabirSum.toString())
-
-    result.motherKabirSum?.let { parts.add(it.toString()) }
-    result.fatherKabirSum?.let { parts.add(it.toString()) }
-
-    val formula = parts.joinToString(" + ")
-
-    return if (isPersian) {
-        "$formula = ${result.totalCombinedKabir}"
-    } else {
-        "$formula = ${result.totalCombinedKabir}"
-    }
-}
-
 private fun statusLabel(
     status: NameEnergyType?,
     isPersian: Boolean
@@ -366,9 +393,13 @@ fun buildThreeNameReport(
     result: AbjadCalculationResult,
     isPersian: Boolean
 ): String {
+    val zodiac = result.totalCombinedKabir?.let {
+        TraditionalZodiac.fromAbjadSum(it)
+    }
+
     return buildString {
         if (isPersian) {
-            appendLine("✧ گزارش ابجد و طالع ✧")
+            appendLine("✧ گزارش ابجد و طالع سنتی ✧")
             appendLine(
                 "نام شخص: ${result.inputName} | ابجد کبیر: ${result.kabirSum} | ابجد صغیر: ${result.saghirSum} | ${
                     statusLabel(result.personNameEnergy, true)
@@ -392,21 +423,25 @@ fun buildThreeNameReport(
             }
 
             if (result.totalCombinedKabir != null) {
-                appendLine("مجموع ابجد نام‌ها: ${result.totalCombinedKabir}")
+                appendLine("مجموع شخص و مادر (مبنای طالع): ${result.totalCombinedKabir}")
             }
 
-            result.cosmicProfile?.let { profile ->
-                appendLine("--- طالع فلکی ---")
-                appendLine("برج: ${profile.zodiacNameFa} ${profile.zodiacSymbol}")
-                appendLine("عنصر: ${profile.elementFa}")
-                appendLine("کوکب حاکم: ${profile.rulingPlanetFa} ${profile.planetSymbol}")
-                appendLine("طبع: ${profile.temperamentFa}")
-                appendLine("سنگ: ${profile.cosmicGemFa} | فلز: ${profile.cosmicMetalFa}")
-                appendLine("روز قوت: ${profile.planetaryDayFa} | رنگ هاله: ${profile.cosmicColorFa}")
-                appendLine(profile.esotericSummaryFa)
+            if (result.threeNameTotalKabir != null) {
+                appendLine("مجموع هر سه نام: ${result.threeNameTotalKabir}")
+            }
+
+            if (zodiac != null) {
+                appendLine("--- طالع سنتی ---")
+                appendLine("برج: ${zodiac.signFa} ${zodiac.signSymbol} (شماره ${zodiac.signNumber})")
+                appendLine("عنصر: ${zodiac.elementFa} | کیفیت: ${zodiac.qualityFa}")
+                appendLine("طبع: ${zodiac.temperamentFa}")
+                appendLine("کوکب حاکم: ${zodiac.planetFa} ${zodiac.planetSymbol}")
+                appendLine("روز قوت: ${zodiac.dayFa} | فلز: ${zodiac.metalFa}")
+                appendLine(zodiac.summaryFa)
+                appendLine(TraditionalZodiac.methodNote(true))
             }
         } else {
-            appendLine("✧ Abjad & Zodiac Report ✧")
+            appendLine("✧ Abjad & Traditional Zodiac Report ✧")
             appendLine(
                 "Person: ${result.inputName} | Kabir: ${result.kabirSum} | Saghir: ${result.saghirSum} | ${
                     statusLabel(result.personNameEnergy, false)
@@ -430,18 +465,22 @@ fun buildThreeNameReport(
             }
 
             if (result.totalCombinedKabir != null) {
-                appendLine("Total Abjad: ${result.totalCombinedKabir}")
+                appendLine("Person + Mother (zodiac base): ${result.totalCombinedKabir}")
             }
 
-            result.cosmicProfile?.let { profile ->
-                appendLine("--- Zodiac Profile ---")
-                appendLine("Sign: ${profile.zodiacNameEn} ${profile.zodiacSymbol}")
-                appendLine("Element: ${profile.elementEn}")
-                appendLine("Ruling Planet: ${profile.rulingPlanetEn} ${profile.planetSymbol}")
-                appendLine("Temperament: ${profile.temperamentEn}")
-                appendLine("Gem: ${profile.cosmicGemEn} | Metal: ${profile.cosmicMetalEn}")
-                appendLine("Power Day: ${profile.planetaryDayEn} | Aura: ${profile.cosmicColorEn}")
-                appendLine(profile.esotericSummaryEn)
+            if (result.threeNameTotalKabir != null) {
+                appendLine("Total of all three names: ${result.threeNameTotalKabir}")
+            }
+
+            if (zodiac != null) {
+                appendLine("--- Traditional Zodiac ---")
+                appendLine("Sign: ${zodiac.signEn} ${zodiac.signSymbol} (No. ${zodiac.signNumber})")
+                appendLine("Element: ${zodiac.elementEn} | Quality: ${zodiac.qualityEn}")
+                appendLine("Temperament: ${zodiac.temperamentEn}")
+                appendLine("Ruling Planet: ${zodiac.planetEn} ${zodiac.planetSymbol}")
+                appendLine("Power Day: ${zodiac.dayEn} | Metal: ${zodiac.metalEn}")
+                appendLine(zodiac.summaryEn)
+                appendLine(TraditionalZodiac.methodNote(false))
             }
         }
     }
