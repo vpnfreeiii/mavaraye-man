@@ -143,23 +143,17 @@ fun OnlineCitySearchCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // شهر انتخاب‌شده یا پیام «هنوز انتخاب نشده»
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                if (pickedGeo == null) {
-                    Text(
-                        text = if (isFa) "هنوز شهری انتخاب نشده است" else "No city selected yet",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
+            // کادر شهر انتخاب‌شده فقط وقتی نمایش داده می‌شود که شهری انتخاب شده باشد
+            if (pickedGeo != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -180,9 +174,9 @@ fun OnlineCitySearchCard(
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             // کادر جستجو
             Row(
