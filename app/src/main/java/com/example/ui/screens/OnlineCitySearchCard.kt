@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -48,8 +49,16 @@ import com.example.viewmodel.CosmicViewModel
 import kotlinx.coroutines.launch
 
 /**
- * کادر جستجوی آنلاین شهرهای جهان برای صفحه زایچه.
- * اگر اینترنت نباشد فقط پیام خطا نشان می‌دهد و بقیه برنامه سالم کار می‌کند.
+ * نگه‌دارنده شهر محل تولد که کاربر انتخاب کرده.
+ * تا وقتی برنامه باز است می‌ماند، حتی اگر کاربر به صفحه دیگری برود و برگردد.
+ */
+object BirthPlaceState {
+    var picked by mutableStateOf<GeoCity?>(null)
+}
+
+/**
+ * بخش «۳. شهر محل تولد (آنلاین)»
+ * تنها راه انتخاب شهر: جستجوی آنلاین در کل شهرهای جهان.
  */
 @Composable
 fun OnlineCitySearchCard(
@@ -64,20 +73,22 @@ fun OnlineCitySearchCard(
     val minute by viewModel.birthMinute.collectAsState()
     val selectedCity by viewModel.selectedCity.collectAsState()
 
+    val pickedGeo = BirthPlaceState.picked
+
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<GeoCity>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var pickedGeo by remember { mutableStateOf<GeoCity?>(null) }
 
     val scope = rememberCoroutineScope()
 
-    // اگر تاریخ یا ساعت تولد عوض شد، اختلاف ساعت شهر انتخابی دوباره دقیق محاسبه می‌شود
+    // با تغییر تاریخ یا ساعت تولد، اختلاف ساعت شهر انتخابی دوباره دقیق محاسبه می‌شود
     LaunchedEffect(pickedGeo, year, month, day, hour, minute) {
         val geo = pickedGeo ?: return@LaunchedEffect
-        viewModel.selectCity(
-            GeoCityService.toCityLocation(geo, year, month, day, hour, minute)
-        )
+        val newCity = GeoCityService.toCityLocation(geo, year, month, day, hour, minute)
+        if (newCity != selectedCity) {
+            viewModel.selectCity(newCity)
+        }
     }
 
     val runSearch: () -> Unit = {
@@ -107,42 +118,73 @@ fun OnlineCitySearchCard(
     }
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("card_city_online"),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = CardDefaults.outlinedCardBorder()
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
 
+            // عنوان بخش
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Default.Public,
+                    Icons.Default.LocationOn,
                     contentDescription = null,
-                    tint = CosmicGold,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isFa) "جستجوی شهر در کل جهان (آنلاین)" else "Search any city worldwide (online)",
+                    text = if (isFa) "۳. شهر محل تولد (آنلاین)" else "3. Birth City (online)",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = if (isFa)
-                    "نام شهر را فارسی یا انگلیسی بنویس. منطقه زمانی و ساعت تابستانی خودکار اعمال می‌شود."
-                else
-                    "Type the city name. Time zone and daylight saving are applied automatically.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp
-            )
-
             Spacer(modifier = Modifier.height(8.dp))
 
+            // شهر انتخاب‌شده یا پیام «هنوز انتخاب نشده»
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                if (pickedGeo == null) {
+                    Text(
+                        text = if (isFa) "هنوز شهری انتخاب نشده است" else "No city selected yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = pickedGeo.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = CosmicGold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "GMT " + String.format("%+.1f", selectedCity.timezoneOffsetHours),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // کادر جستجو
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -151,17 +193,20 @@ fun OnlineCitySearchCard(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text(if (isFa) "نام شهر" else "City name") },
+                    label = { Text(if (isFa) "نام شهر (فارسی یا انگلیسی)" else "City name") },
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { runSearch() }),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("input_city_search")
                 )
                 Button(
                     onClick = runSearch,
                     enabled = !isLoading,
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("button_city_search")
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
@@ -192,7 +237,7 @@ fun OnlineCitySearchCard(
             if (results.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = if (isFa) "نتیجه‌ها (برای انتخاب لمس کن):" else "Results (tap to select):",
+                    text = if (isFa) "برای انتخاب، روی شهر بزن:" else "Tap a city to select:",
                     style = MaterialTheme.typography.labelSmall,
                     color = CosmicGold
                 )
@@ -209,9 +254,10 @@ fun OnlineCitySearchCard(
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                 )
                                 .clickable {
-                                    pickedGeo = geo
+                                    BirthPlaceState.picked = geo
                                     results = emptyList()
                                     message = null
+                                    query = ""
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
@@ -222,9 +268,7 @@ fun OnlineCitySearchCard(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "${geo.timezoneId}  •  ${
-                                        String.format("%.4f", geo.latitude)
-                                    } , ${String.format("%.4f", geo.longitude)}",
+                                    text = geo.timezoneId,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 10.sp
@@ -232,38 +276,6 @@ fun OnlineCitySearchCard(
                             }
                         }
                     }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Column {
-                    Text(
-                        text = if (isFa) "شهر فعال محاسبه:" else "Active city:",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp
-                    )
-                    Text(
-                        text = if (isFa) selectedCity.nameFa else selectedCity.nameEn,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = CosmicGold
-                    )
-                    Text(
-                        text = (if (isFa) "اختلاف با گرینویچ: " else "GMT offset: ") +
-                            String.format("%+.2f", selectedCity.timezoneOffsetHours),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
