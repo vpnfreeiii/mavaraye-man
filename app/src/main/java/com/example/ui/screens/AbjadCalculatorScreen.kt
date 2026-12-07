@@ -43,9 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.engine.ThreeNameAbjad
-import com.example.ui.components.CosmicShareCard
+import com.example.engine.TraditionalZodiac
 import com.example.ui.components.LetterBreakdownCard
 import com.example.ui.components.ThreeNameResultCard
+import com.example.ui.components.TraditionalZodiacCard
 import com.example.ui.theme.CosmicGold
 import com.example.viewmodel.CosmicViewModel
 
@@ -60,7 +61,7 @@ fun AbjadCalculatorScreen(
     val nameInput by viewModel.calcNameInput.collectAsState()
     val motherInput by viewModel.calcMotherInput.collectAsState()
 
-    // نام پدر در همین صفحه نگهداری می‌شود و با چرخش گوشی هم پاک نمی‌شود
+    // نام پدر در همین صفحه نگهداری می‌شود و با چرخش گوشی پاک نمی‌شود
     var fatherInput by rememberSaveable { mutableStateOf("") }
 
     val scrollState = rememberScrollState()
@@ -112,9 +113,9 @@ fun AbjadCalculatorScreen(
                 Column {
                     Text(
                         text = if (isFa) {
-                            "محاسبه ابجد کبیر و صغیر و طالع فلکی"
+                            "محاسبه ابجد کبیر و صغیر و طالع سنتی"
                         } else {
-                            "Abjad & Cosmic Astrology Calculator"
+                            "Abjad & Traditional Zodiac Calculator"
                         },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
@@ -123,9 +124,9 @@ fun AbjadCalculatorScreen(
 
                     Text(
                         text = if (isFa) {
-                            "طالع از مجموع ابجد نام شخص، مادر و پدر استخراج می‌شود"
+                            "طالع از نام شخص و نام مادر گرفته می‌شود. نام پدر فقط ابجد و سعد یا نحس خودش را نشان می‌دهد."
                         } else {
-                            "Zodiac derived from the Abjad sum of person, mother and father"
+                            "The zodiac comes from the person and the mother. The father's name only shows its own Abjad and status."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,9 +184,9 @@ fun AbjadCalculatorScreen(
             label = {
                 Text(
                     if (isFa) {
-                        "نام مادر (اختیاری جهت طالع‌بینی)"
+                        "نام مادر (لازم برای طالع)"
                     } else {
-                        "Mother's Name (Optional for Astrology)"
+                        "Mother's Name (Needed for Zodiac)"
                     }
                 )
             },
@@ -194,7 +195,7 @@ fun AbjadCalculatorScreen(
                     if (isFa) {
                         "جهت استخراج برج، طبع و کوکب حاکم"
                     } else {
-                        "For Zodiac, Element & Ruling Planet"
+                        "For sign, temperament and ruling planet"
                     }
                 )
             },
@@ -228,18 +229,18 @@ fun AbjadCalculatorScreen(
             label = {
                 Text(
                     if (isFa) {
-                        "نام پدر (اختیاری جهت طالع‌بینی)"
+                        "نام پدر (اختیاری، فقط محاسبه عددی)"
                     } else {
-                        "Father's Name (Optional for Astrology)"
+                        "Father's Name (Optional, numbers only)"
                     }
                 )
             },
             placeholder = {
                 Text(
                     if (isFa) {
-                        "در صورت ورود، در مجموع طالع لحاظ می‌شود"
+                        "ابجد و سعد یا نحس بودن نام پدر"
                     } else {
-                        "If entered, it is added to the zodiac sum"
+                        "Father's Abjad and name status"
                     }
                 )
             },
@@ -273,6 +274,11 @@ fun AbjadCalculatorScreen(
             exit = fadeOut()
         ) {
             calculationResult?.let { res ->
+                val zodiacBase = res.totalCombinedKabir
+                val zodiac = zodiacBase?.let {
+                    TraditionalZodiac.fromAbjadSum(it)
+                }
+
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -287,10 +293,15 @@ fun AbjadCalculatorScreen(
                         isPersian = isFa
                     )
 
-                    CosmicShareCard(
-                        result = res,
-                        isPersian = isFa
-                    )
+                    if (zodiac != null && zodiacBase != null) {
+                        TraditionalZodiacCard(
+                            profile = zodiac,
+                            personName = res.inputName,
+                            motherName = res.motherName,
+                            zodiacBaseSum = zodiacBase,
+                            isPersian = isFa
+                        )
+                    }
                 }
             }
         }
@@ -327,9 +338,9 @@ fun AbjadCalculatorScreen(
 
                 Text(
                     text = if (isFa) {
-                        "محاسبه بلافاصله انجام می‌شود. با وارد کردن نام مادر و پدر، طالع از مجموع هر سه نام ساخته می‌شود."
+                        "محاسبه بلافاصله انجام می‌شود. برای طالع، نام مادر لازم است و نام پدر اختیاری است."
                     } else {
-                        "Instant calculation. Adding mother and father names builds the zodiac from all three."
+                        "Instant calculation. The mother's name is needed for the zodiac; the father's name is optional."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
