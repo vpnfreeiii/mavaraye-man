@@ -310,7 +310,7 @@ fun BirthChartScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "تغییر شهر ▼",
+                            text = if (isFa) "تغییر شهر ▼" else "Change city ▼",
                             style = MaterialTheme.typography.labelSmall,
                             color = CosmicGold
                         )
@@ -333,6 +333,11 @@ fun BirthChartScreen(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Online World City Search
+        OnlineCitySearchCard(viewModel = viewModel, isFa = isFa)
 
         Spacer(modifier = Modifier.height(16.dp))
 
