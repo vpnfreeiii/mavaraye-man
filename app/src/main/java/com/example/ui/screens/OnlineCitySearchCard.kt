@@ -47,15 +47,8 @@ import com.example.ui.theme.CosmicGold
 import com.example.viewmodel.CosmicViewModel
 
 /**
- * نگه‌دارنده شهر محل تولد که کاربر انتخاب کرده.
- * تا وقتی برنامه باز است می‌ماند، حتی اگر کاربر به صفحه دیگری برود و برگردد.
- */
-object BirthPlaceState {
-    var picked by mutableStateOf<GeoCity?>(null)
-}
-
-/**
- * حافظه سریع نتیجه‌ها: هر کلمه‌ای که یک بار جستجو شده، دفعه بعد فوری نمایش داده می‌شود.
+ * حافظه سریع نتیجه‌ها: هر کلمه‌ای که یک بار جستجو شده،
+ * دفعه بعد فوری نمایش داده می‌شود.
  */
 private object CitySearchCache {
     private val map = HashMap<String, List<GeoCity>>()
@@ -78,34 +71,15 @@ fun OnlineCitySearchCard(
     isFa: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val year by viewModel.birthYear.collectAsState()
-    val month by viewModel.birthMonth.collectAsState()
-    val day by viewModel.birthDay.collectAsState()
-    val hour by viewModel.birthHour.collectAsState()
-    val minute by viewModel.birthMinute.collectAsState()
+    val pickedGeo by viewModel.pickedGeo.collectAsState()
     val selectedCity by viewModel.selectedCity.collectAsState()
-
-    val pickedGeo = BirthPlaceState.picked
 
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<GeoCity>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    // با تغییر تاریخ یا ساعت تولد، اختلاف ساعت شهر انتخابی دوباره دقیق محاسبه می‌شود
-    LaunchedEffect(pickedGeo, year, month, day, hour, minute) {
-        val geo = pickedGeo
-        if (geo == null) {
-            viewModel.clearCity()
-            return@LaunchedEffect
-        }
-        val newCity = GeoCityService.toCityLocation(geo, year, month, day, hour, minute)
-        if (newCity != selectedCity) {
-            viewModel.selectCity(newCity)
-        }
-    }
-
-    // جستجوی فوری: بدون هیچ مکثی. با تایپ حرف جدید، جستجوی قبلی خودکار لغو می‌شود
+    // جستجوی فوری: بدون مکث. با تایپ حرف جدید، جستجوی قبلی خودکار لغو می‌شود
     LaunchedEffect(query, isFa) {
         val q = query.trim()
         if (q.length < 2) {
@@ -117,7 +91,6 @@ fun OnlineCitySearchCard(
 
         val key = (if (isFa) "fa|" else "en|") + q.lowercase()
 
-        // اگر قبلاً جستجو شده، فوری از حافظه نمایش بده
         val cached = CitySearchCache.get(key)
         if (cached != null) {
             results = cached
@@ -157,7 +130,6 @@ fun OnlineCitySearchCard(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
 
-            // عنوان بخش
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.LocationOn,
@@ -175,14 +147,14 @@ fun OnlineCitySearchCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // کادر شهر انتخاب‌شده فقط وقتی نمایش داده می‌شود که شهری انتخاب شده باشد
-            if (pickedGeo != null) {
+            // شهر انتخاب‌شده
+            pickedGeo?.let { geo ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -190,7 +162,7 @@ fun OnlineCitySearchCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = pickedGeo.displayName,
+                            text = geo.displayName,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             color = CosmicGold,
@@ -204,13 +176,23 @@ fun OnlineCitySearchCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        IconButton(
+                            onClick = { viewModel.clearCity() },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // کادر جستجوی زنده
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -272,7 +254,7 @@ fun OnlineCitySearchCard(
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                 )
                                 .clickable {
-                                    BirthPlaceState.picked = geo
+                                    viewModel.pickGeoCity(geo)
                                     query = ""
                                     results = emptyList()
                                     message = null
