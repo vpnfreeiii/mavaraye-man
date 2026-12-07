@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,26 +23,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,6 +73,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.BirthProfile
 import com.example.model.NatalChartResult
 import com.example.model.PlanetPosition
 import com.example.ui.theme.CosmicGold
@@ -194,9 +201,12 @@ fun BirthChartScreen(
     val hour by viewModel.birthHour.collectAsState()
     val minute by viewModel.birthMinute.collectAsState()
     val natalResult by viewModel.natalChartResult.collectAsState()
+    val pickedGeo by viewModel.pickedGeo.collectAsState()
+    val profiles by viewModel.profiles.collectAsState()
+    val activeProfileId by viewModel.activeProfileId.collectAsState()
 
-    // تا کاربر شهر را انتخاب نکند، زایچه نمایش داده نمی‌شود
-    val hasBirthPlace = BirthPlaceState.picked != null
+    // تا کاربر شهر را از جستجوی آنلاین انتخاب نکند، زایچه نمایش داده نمی‌شود
+    val hasBirthPlace = pickedGeo != null
 
     // حالت تقویم: اگر زبان فارسی باشد، پیش‌فرض شمسی است
     var isJalaliMode by remember { mutableStateOf(isFa) }
@@ -205,10 +215,11 @@ fun BirthChartScreen(
     var monthText by remember(month) { mutableStateOf(month.toString()) }
     var dayText by remember(day) { mutableStateOf(day.toString()) }
 
-    val startJ = remember { JalaliConverter.toJalali(year, month, day) }
-    var jYearText by remember { mutableStateOf(startJ.first.toString()) }
-    var jMonthText by remember { mutableStateOf(startJ.second.toString()) }
-    var jDayText by remember { mutableStateOf(startJ.third.toString()) }
+    // با بارگذاری پروفایل، کادرهای تاریخ شمسی هم خودکار به‌روز می‌شوند
+    val jNow = remember(year, month, day) { JalaliConverter.toJalali(year, month, day) }
+    var jYearText by remember(jNow) { mutableStateOf(jNow.first.toString()) }
+    var jMonthText by remember(jNow) { mutableStateOf(jNow.second.toString()) }
+    var jDayText by remember(jNow) { mutableStateOf(jNow.third.toString()) }
     var dateError by remember { mutableStateOf<String?>(null) }
 
     var hourText by remember(hour) { mutableStateOf(hour.toString()) }
@@ -281,6 +292,41 @@ fun BirthChartScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+
+        // پروفایل‌های ذخیره‌شده
+        ProfilesCard(
+            profiles = profiles,
+            activeProfileId = activeProfileId,
+            canSave = hasBirthPlace,
+            isFa = isFa,
+            onLoad = { profile ->
+                dateError = null
+                viewModel.loadProfile(profile)
+            },
+            onSave = { title ->
+                val ok = viewModel.saveCurrentProfile(title)
+                Toast.makeText(
+                    context,
+                    if (ok) {
+                        if (isFa) "پروفایل «$title» ذخیره شد" else "Profile \"$title\" saved"
+                    } else {
+                        if (isFa) "اول شهر محل تولد را انتخاب کنید" else "Select the birth city first"
+                    },
+                    Toast.LENGTH_SHORT
+                ).show()
+                ok
+            },
+            onDelete = { profile ->
+                viewModel.deleteProfile(profile.id)
+                Toast.makeText(
+                    context,
+                    if (isFa) "پروفایل «${profile.title}» حذف شد" else "Profile \"${profile.title}\" deleted",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Input 1: Date of Birth (Jalali or Gregorian)
         Card(
@@ -435,12 +481,11 @@ fun BirthChartScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                val jEq = JalaliConverter.toJalali(year, month, day)
                 Text(
                     text = if (isJalaliMode) {
                         (if (isFa) "معادل میلادی: " else "Gregorian: ") + "$year/$month/$day"
                     } else {
-                        (if (isFa) "معادل شمسی: " else "Jalali: ") + "${jEq.first}/${jEq.second}/${jEq.third}"
+                        (if (isFa) "معادل شمسی: " else "Jalali: ") + "${jNow.first}/${jNow.second}/${jNow.third}"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = CosmicGold,
@@ -542,6 +587,250 @@ fun BirthChartScreen(
     }
 }
 
+// ======================================================================
+//  کارت پروفایل‌های ذخیره‌شده
+// ======================================================================
+
+@Composable
+private fun ProfilesCard(
+    profiles: List<BirthProfile>,
+    activeProfileId: String?,
+    canSave: Boolean,
+    isFa: Boolean,
+    onLoad: (BirthProfile) -> Unit,
+    onSave: (String) -> Boolean,
+    onDelete: (BirthProfile) -> Unit
+) {
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var nameText by remember { mutableStateOf("") }
+    var deleteTarget by remember { mutableStateOf<BirthProfile?>(null) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_profiles"),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = CardDefaults.outlinedCardBorder()
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = null,
+                        tint = CosmicGold,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isFa) "پروفایل افراد" else "Saved Profiles",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                TextButton(
+                    onClick = {
+                        nameText = profiles.firstOrNull { it.id == activeProfileId }?.title ?: ""
+                        showSaveDialog = true
+                    },
+                    enabled = canSave,
+                    modifier = Modifier.testTag("button_save_profile")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isFa) "ذخیره فعلی" else "Save current",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (profiles.isEmpty()) {
+                Text(
+                    text = if (isFa)
+                        "هنوز پروفایلی ذخیره نشده. بعد از وارد کردن تاریخ، ساعت و شهر، دکمه «ذخیره فعلی» را بزنید."
+                    else
+                        "No profiles yet. Enter date, time and city, then tap \"Save current\".",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    profiles.forEach { profile ->
+                        ProfileChip(
+                            profile = profile,
+                            isActive = profile.id == activeProfileId,
+                            isFa = isFa,
+                            onClick = { onLoad(profile) },
+                            onDeleteClick = { deleteTarget = profile }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // پنجره ذخیره با نام
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = {
+                Text(
+                    text = if (isFa) "ذخیره پروفایل" else "Save Profile",
+                    fontWeight = FontWeight.Bold,
+                    color = CosmicGold
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = if (isFa)
+                            "یک نام انتخاب کنید (مثلاً: خودم، همسر، مشتری). اگر این نام قبلاً بوده، به‌روزرسانی می‌شود."
+                        else
+                            "Choose a name (e.g. Me, Spouse, Client). An existing name will be updated.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = nameText,
+                        onValueChange = { if (it.length <= 30) nameText = it },
+                        label = { Text(if (isFa) "نام پروفایل" else "Profile name") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("input_profile_name")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (onSave(nameText)) showSaveDialog = false
+                    },
+                    enabled = nameText.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = CosmicGold, contentColor = Color.Black)
+                ) {
+                    Text(if (isFa) "ذخیره" else "Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveDialog = false }) {
+                    Text(if (isFa) "انصراف" else "Cancel")
+                }
+            }
+        )
+    }
+
+    // پنجره تأیید حذف
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = {
+                Text(
+                    text = if (isFa) "حذف پروفایل" else "Delete Profile",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = if (isFa)
+                        "پروفایل «${target.title}» حذف شود؟"
+                    else
+                        "Delete profile \"${target.title}\"?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDelete(target)
+                        deleteTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(if (isFa) "حذف" else "Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text(if (isFa) "انصراف" else "Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ProfileChip(
+    profile: BirthProfile,
+    isActive: Boolean,
+    isFa: Boolean,
+    onClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    val borderColor = if (isActive) CosmicGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+    val bg = if (isActive) CosmicGold.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+
+    val dateLabel = if (isFa) {
+        val j = JalaliConverter.toJalali(profile.year, profile.month, profile.day)
+        "${j.first}/${j.second}/${j.third}"
+    } else {
+        "${profile.year}/${profile.month}/${profile.day}"
+    }
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(
+                text = profile.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (isActive) CosmicGold else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "$dateLabel • ${profile.cityName}",
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(
+            onClick = onDeleteClick,
+            modifier = Modifier.size(30.dp)
+        ) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
 @Composable
 private fun ChooseCityHint(isFa: Boolean) {
     Box(
@@ -632,7 +921,7 @@ private fun NatalChartDisplay(
             ) {
                 NatalPillarCard(
                     title = if (isFa) "طالع الصاعد (Asc)" else "Ascendant (ASC)",
-                    sign = res.ascendant.zodiacSignFa,
+                    sign = if (isFa) res.ascendant.zodiacSignFa else res.ascendant.zodiacSignEn,
                     degree = res.ascendant.formattedDegree,
                     symbol = res.ascendant.zodiacSymbol,
                     color = CosmicGold,
@@ -641,7 +930,7 @@ private fun NatalChartDisplay(
                 Spacer(modifier = Modifier.width(6.dp))
                 NatalPillarCard(
                     title = if (isFa) "برج خورشیدی" else "Sun Sign",
-                    sign = res.sunSign.zodiacSignFa,
+                    sign = if (isFa) res.sunSign.zodiacSignFa else res.sunSign.zodiacSignEn,
                     degree = res.sunSign.formattedDegree,
                     symbol = "☉ " + res.sunSign.zodiacSymbol,
                     color = ElementFire,
@@ -650,7 +939,7 @@ private fun NatalChartDisplay(
                 Spacer(modifier = Modifier.width(6.dp))
                 NatalPillarCard(
                     title = if (isFa) "برج قمری" else "Moon Sign",
-                    sign = res.moonSign.zodiacSignFa,
+                    sign = if (isFa) res.moonSign.zodiacSignFa else res.moonSign.zodiacSignEn,
                     degree = res.moonSign.formattedDegree,
                     symbol = "☽ " + res.moonSign.zodiacSymbol,
                     color = ElementWater,
@@ -697,7 +986,7 @@ private fun NatalChartDisplay(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "${res.midheaven.formattedDegree} ${res.midheaven.zodiacSignFa}",
+                        text = "${res.midheaven.formattedDegree} ${if (isFa) res.midheaven.zodiacSignFa else res.midheaven.zodiacSignEn}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = CosmicPurple
@@ -996,7 +1285,6 @@ private fun spreadPlanetLongitudes(
 
     val sortedIndices = planets.indices.sortedBy { planets[it].longitude }
 
-    // بزرگ‌ترین فضای خالی پیدا می‌شود تا نقطه شروع چیدمان آنجا باشد.
     var largestGap = -1.0
     var startPosition = 0
 
@@ -1028,7 +1316,6 @@ private fun spreadPlanetLongitudes(
 
     val displayed = unwrapped.copyOf()
 
-    // چند بار از ابتدا و انتها تنظیم می‌کنیم تا فاصله‌ها متعادل شوند.
     repeat(4) {
         for (i in 1 until displayed.size) {
             val gap = displayed[i] - displayed[i - 1]
@@ -1187,48 +1474,22 @@ private fun NatalWheelCanvas(
                 else -> zodiacBandWidth * 0.13f
             }
 
-            val outerPoint = polarPoint(
-                center,
-                outerRadius,
-                degree.toDouble(),
-                ascendantLongitude
-            )
-            val innerPoint = polarPoint(
-                center,
-                outerRadius - tickLength,
-                degree.toDouble(),
-                ascendantLongitude
-            )
+            val outerPoint = polarPoint(center, outerRadius, degree.toDouble(), ascendantLongitude)
+            val innerPoint = polarPoint(center, outerRadius - tickLength, degree.toDouble(), ascendantLongitude)
 
             drawLine(
-                color = onSurface.copy(
-                    alpha = if (degree % 30 == 0) 0.75f else 0.38f
-                ),
+                color = onSurface.copy(alpha = if (degree % 30 == 0) 0.75f else 0.38f),
                 start = outerPoint,
                 end = innerPoint,
-                strokeWidth = if (degree % 30 == 0) {
-                    1.2.dp.toPx()
-                } else {
-                    0.65.dp.toPx()
-                }
+                strokeWidth = if (degree % 30 == 0) 1.2.dp.toPx() else 0.65.dp.toPx()
             )
         }
 
         // مرز و نماد هر برج
         for (signIndex in 0 until 12) {
             val boundaryLongitude = signIndex * 30.0
-            val boundaryOuter = polarPoint(
-                center,
-                outerRadius,
-                boundaryLongitude,
-                ascendantLongitude
-            )
-            val boundaryInner = polarPoint(
-                center,
-                zodiacInnerRadius,
-                boundaryLongitude,
-                ascendantLongitude
-            )
+            val boundaryOuter = polarPoint(center, outerRadius, boundaryLongitude, ascendantLongitude)
+            val boundaryInner = polarPoint(center, zodiacInnerRadius, boundaryLongitude, ascendantLongitude)
 
             drawLine(
                 color = onSurface.copy(alpha = 0.62f),
@@ -1237,12 +1498,7 @@ private fun NatalWheelCanvas(
                 strokeWidth = 1.dp.toPx()
             )
 
-            val glyphPoint = polarPoint(
-                center,
-                zodiacBandMiddle,
-                boundaryLongitude + 15.0,
-                ascendantLongitude
-            )
+            val glyphPoint = polarPoint(center, zodiacBandMiddle, boundaryLongitude + 15.0, ascendantLongitude)
 
             drawCenteredText(
                 text = ZODIAC_GLYPHS[signIndex],
@@ -1257,18 +1513,8 @@ private fun NatalWheelCanvas(
         val aspectPlanets = res.planets.take(10)
         aspects.forEach { aspect ->
             if (aspect.i < aspectPlanets.size && aspect.j < aspectPlanets.size) {
-                val first = polarPoint(
-                    center,
-                    aspectRadius,
-                    aspectPlanets[aspect.i].longitude,
-                    ascendantLongitude
-                )
-                val second = polarPoint(
-                    center,
-                    aspectRadius,
-                    aspectPlanets[aspect.j].longitude,
-                    ascendantLongitude
-                )
+                val first = polarPoint(center, aspectRadius, aspectPlanets[aspect.i].longitude, ascendantLongitude)
+                val second = polarPoint(center, aspectRadius, aspectPlanets[aspect.j].longitude, ascendantLongitude)
 
                 drawLine(
                     color = aspectColor(aspect.kind).copy(alpha = 0.72f),
@@ -1285,12 +1531,7 @@ private fun NatalWheelCanvas(
 
         // خطوط واقعی خانه‌های پلاسیدوس
         res.houses.forEachIndexed { index, cuspLongitude ->
-            val end = polarPoint(
-                center,
-                zodiacInnerRadius,
-                cuspLongitude,
-                ascendantLongitude
-            )
+            val end = polarPoint(center, zodiacInnerRadius, cuspLongitude, ascendantLongitude)
 
             val isAscAxis = index == 0 || index == 6
             val isMcAxis = index == 3 || index == 9
@@ -1315,12 +1556,7 @@ private fun NatalWheelCanvas(
             val nextCusp = res.houses[(index + 1) % res.houses.size]
             val houseSpan = normalizeAngle(nextCusp - cuspLongitude)
             val middleLongitude = normalizeAngle(cuspLongitude + houseSpan / 2.0)
-            val numberPoint = polarPoint(
-                center,
-                aspectRadius * 0.86f,
-                middleLongitude,
-                ascendantLongitude
-            )
+            val numberPoint = polarPoint(center, aspectRadius * 0.86f, middleLongitude, ascendantLongitude)
 
             drawCenteredText(
                 text = (index + 1).toString(),
@@ -1332,12 +1568,7 @@ private fun NatalWheelCanvas(
         }
 
         // برچسب محور طالع و وسط‌السماء
-        val acPoint = polarPoint(
-            center,
-            outerRadius * 0.91f,
-            res.ascendant.longitude,
-            ascendantLongitude
-        )
+        val acPoint = polarPoint(center, outerRadius * 0.91f, res.ascendant.longitude, ascendantLongitude)
         drawCenteredText(
             text = "AC",
             point = acPoint,
@@ -1346,12 +1577,7 @@ private fun NatalWheelCanvas(
             bold = true
         )
 
-        val mcPoint = polarPoint(
-            center,
-            outerRadius * 0.91f,
-            res.midheaven.longitude,
-            ascendantLongitude
-        )
+        val mcPoint = polarPoint(center, outerRadius * 0.91f, res.midheaven.longitude, ascendantLongitude)
         drawCenteredText(
             text = "MC",
             point = mcPoint,
@@ -1370,20 +1596,9 @@ private fun NatalWheelCanvas(
                 planet.longitude,
                 ascendantLongitude
             )
-            val trueInnerPoint = polarPoint(
-                center,
-                planetInnerRadius,
-                planet.longitude,
-                ascendantLongitude
-            )
-            val displayedPoint = polarPoint(
-                center,
-                planetRadius,
-                displayedLongitudes[index],
-                ascendantLongitude
-            )
+            val trueInnerPoint = polarPoint(center, planetInnerRadius, planet.longitude, ascendantLongitude)
+            val displayedPoint = polarPoint(center, planetRadius, displayedLongitudes[index], ascendantLongitude)
 
-            // خط کوتاه محل واقعی سیاره روی دایرةالبروج
             drawLine(
                 color = gold.copy(alpha = 0.82f),
                 start = trueOuterPoint,
@@ -1391,7 +1606,6 @@ private fun NatalWheelCanvas(
                 strokeWidth = 0.85.dp.toPx()
             )
 
-            // خط راهنما از محل واقعی تا نماد جابه‌جا شده
             drawLine(
                 color = onSurface.copy(alpha = 0.42f),
                 start = trueInnerPoint,
@@ -1405,15 +1619,11 @@ private fun NatalWheelCanvas(
                 center = trueOuterPoint
             )
 
-            val planetSymbol = planet.symbol +
-                if (planet.isRetrograde) "℞" else ""
+            val planetSymbol = planet.symbol + if (planet.isRetrograde) "℞" else ""
 
             drawCenteredText(
                 text = planetSymbol,
-                point = Offset(
-                    displayedPoint.x,
-                    displayedPoint.y - diameter * 0.012f
-                ),
+                point = Offset(displayedPoint.x, displayedPoint.y - diameter * 0.012f),
                 color = onSurface,
                 textSize = diameter * 0.044f,
                 bold = true
@@ -1421,17 +1631,13 @@ private fun NatalWheelCanvas(
 
             drawCenteredText(
                 text = "${planet.degreeInSign.toInt()}°",
-                point = Offset(
-                    displayedPoint.x,
-                    displayedPoint.y + diameter * 0.031f
-                ),
+                point = Offset(displayedPoint.x, displayedPoint.y + diameter * 0.031f),
                 color = gold,
                 textSize = diameter * 0.022f,
                 bold = true
             )
         }
 
-        // مرکز تمیز چارت
         drawCircle(
             color = onSurface.copy(alpha = 0.10f),
             radius = 2.dp.toPx(),
@@ -1459,10 +1665,7 @@ private fun formatNatalExport(
             appendLine("--- موقعیت کواکب ---")
 
             res.planets.forEach {
-                appendLine(
-                    "${it.symbol} ${it.nameFa}: ${it.formattedDegree} " +
-                        "${it.zodiacSignFa} (خانه ${it.houseNumber})"
-                )
+                appendLine("${it.symbol} ${it.nameFa}: ${it.formattedDegree} ${it.zodiacSignFa} (خانه ${it.houseNumber})")
             }
 
             if (aspects.isNotEmpty()) {
@@ -1488,10 +1691,7 @@ private fun formatNatalExport(
             appendLine("--- Planetary Positions ---")
 
             res.planets.forEach {
-                appendLine(
-                    "${it.symbol} ${it.nameEn}: ${it.formattedDegree} " +
-                        "${it.zodiacSignEn} (House ${it.houseNumber})"
-                )
+                appendLine("${it.symbol} ${it.nameEn}: ${it.formattedDegree} ${it.zodiacSignEn} (House ${it.houseNumber})")
             }
 
             if (aspects.isNotEmpty()) {
