@@ -74,55 +74,56 @@ fun PlanetaryHoursScreen(
 
     val globalRefreshKey by viewModel.globalRefreshTrigger.collectAsState()
 
-    Column(
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Tiamnesis Esoteric Calendar Card
-        TiamnesisCalendarCard(
-            isPersian = settings.isPersian,
-            refreshKey = globalRefreshKey
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
+        item {
+            TiamnesisCalendarCard(
+                isPersian = settings.isPersian,
+                refreshKey = globalRefreshKey
+            )
+        }
 
         // Header Card (Clean with no redundant refresh button)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             ) {
-                Icon(
-                    imageVector = Icons.Default.Schedule,
-                    contentDescription = null,
-                    tint = CosmicGold,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = if (isFa) "ساعات کواکب و تقویم نجومی روز" else "Planetary Astrological Hours",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = CosmicGold,
+                        modifier = Modifier.size(28.dp)
                     )
-                    Text(
-                        text = if (isFa) "توالی کلدانی کواکب، سعد و نحس ساعات و اعمال مناسب" else "Chaldean order, auspicious energies & activities",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
-                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (isFa) "ساعات کواکب و تقویم نجومی روز" else "Planetary Astrological Hours",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isFa) "توالی کلدانی کواکب، سعد و نحس ساعات و اعمال مناسب" else "Chaldean order, auspicious energies & activities",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
 
         // Current Active Hour Card (if found)
         currentHour?.let { active ->
@@ -132,112 +133,112 @@ fun PlanetaryHoursScreen(
                 else -> NeutralMotaadelAmber
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(color.copy(alpha = 0.12f))
-                    .border(1.5.dp, color, RoundedCornerShape(14.dp))
-                    .padding(14.dp)
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(color.copy(alpha = 0.12f))
+                        .border(1.5.dp, color, RoundedCornerShape(14.dp))
+                        .padding(14.dp)
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "●",
+                                    color = color,
+                                    fontSize = 16.sp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isFa) "ساعت جاری کیهان: ${active.planetNameFa} ${active.planetSymbol}" else "Current Hour: ${active.planetNameEn} ${active.planetSymbol}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = color
+                                )
+                            }
                             Text(
-                                text = "●",
-                                color = color,
-                                fontSize = 16.sp
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isFa) "ساعت جاری کیهان: ${active.planetNameFa} ${active.planetSymbol}" else "Current Hour: ${active.planetNameEn} ${active.planetSymbol}",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = "${active.startTime} - ${active.endTime}",
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = color
                             )
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${active.startTime} - ${active.endTime}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = color
+                            text = if (isFa) "انرژی ساعت: ${active.cosmicEnergyFa}" else "Energy: ${active.cosmicEnergyEn}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = (if (isFa) "اعمال مساعد: " else "Favored: ") +
+                                    (if (isFa) active.recommendedActivitiesFa.joinToString("، ") else active.recommendedActivitiesEn.joinToString(", ")),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isFa) "انرژی ساعت: ${active.cosmicEnergyFa}" else "Energy: ${active.cosmicEnergyEn}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = (if (isFa) "اعمال مساعد: " else "Favored: ") +
-                                (if (isFa) active.recommendedActivitiesFa.joinToString("، ") else active.recommendedActivitiesEn.joinToString(", ")),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
-                    )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
         }
 
         // Tab Row: Day (ساعات روز) / Night (ساعات شب)
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            contentColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .fillMaxWidth()
-        ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Brightness5, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isFa) "ساعات روز (۱۲ ساعت)" else "Day Hours (12)",
-                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 12.sp
-                        )
+        item {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .fillMaxWidth()
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Brightness5, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isFa) "ساعات روز (۱۲ ساعت)" else "Day Hours (12)",
+                                fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
-                }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.NightsStay, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isFa) "ساعات شب (۱۲ ساعت)" else "Night Hours (12)",
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 12.sp
-                        )
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.NightsStay, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isFa) "ساعات شب (۱۲ ساعت)" else "Night Hours (12)",
+                                fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
         // Timetable List
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(displayedHours) { hour ->
-                PlanetaryHourRow(hour = hour, isFa = isFa)
-            }
+        items(displayedHours) { hour ->
+            PlanetaryHourRow(hour = hour, isFa = isFa)
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }

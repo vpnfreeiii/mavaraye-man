@@ -96,14 +96,14 @@ fun CosmicShareCard(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                CosmicDarkSurfaceVariant,
-                                MaterialTheme.colorScheme.surfaceVariant
+                                MaterialTheme.colorScheme.surfaceVariant,
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
                             )
                         )
                     )
                     .border(
                         1.dp,
-                        Brush.linearGradient(listOf(CosmicGold, CosmicPurple)),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                         RoundedCornerShape(16.dp)
                     )
                     .padding(16.dp)
