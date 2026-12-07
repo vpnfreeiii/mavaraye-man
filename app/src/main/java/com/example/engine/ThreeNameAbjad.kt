@@ -5,11 +5,12 @@ import com.example.model.AppSettings
 import com.example.model.NameEnergyType
 
 /**
- * محاسبه ابجد با سه نام: شخص، مادر، پدر.
+ * محاسبه ابجد نام شخص، مادر و پدر.
  *
- * این فایل موتور اصلی AbjadEngine را تغییر نمی‌دهد و فقط از آن استفاده می‌کند.
- * چون در محاسبه ابجد فاصله نادیده گرفته می‌شود، جمع «مادر + پدر» دقیقاً برابر
- * جمع جداگانه آن دو نام است و نتیجه عددی کاملاً درست می‌ماند.
+ * قانون مهم:
+ * طالع فقط از «نام شخص + نام مادر» ساخته می‌شود، چون روش سنتی همین است.
+ * نام پدر فقط ابجد خودش و وضعیت سعد یا نحس خودش را نشان می‌دهد
+ * و هیچ اثری روی برج، عنصر، طبع و کوکب ندارد.
  */
 object ThreeNameAbjad {
 
@@ -47,8 +48,8 @@ object ThreeNameAbjad {
 
     /** تعیین سعد یا نحس بودن یک نام */
     fun statusOf(name: String?): NameEnergyType {
-        val clean = clean(name) ?: return NameEnergyType.UNKNOWN
-        val key = normalizeKey(clean)
+        val cleanName = clean(name) ?: return NameEnergyType.UNKNOWN
+        val key = normalizeKey(cleanName)
 
         if (key.isEmpty()) {
             return NameEnergyType.UNKNOWN
@@ -62,11 +63,10 @@ object ThreeNameAbjad {
     }
 
     /**
-     * نتیجه کامل محاسبه.
+     * نتیجه کامل.
      *
-     * نام شخص اجباری است.
-     * نام مادر و پدر اختیاری هستند.
-     * طالع از مجموع ابجد هر سه نام موجود ساخته می‌شود.
+     * totalCombinedKabir = شخص + مادر  (مبنای طالع)
+     * threeNameTotalKabir = شخص + مادر + پدر  (فقط عدد)
      */
     fun calculate(
         name: String,
@@ -79,36 +79,29 @@ object ThreeNameAbjad {
         val mother = clean(motherName)
         val father = clean(fatherName)
 
-        val parents = listOfNotNull(mother, father)
-            .joinToString(" ")
-
-        val parentsForEngine = if (parents.isEmpty()) {
-            null
-        } else {
-            parents
-        }
-
+        // محاسبه پایه دقیقاً به روش سنتی: فقط شخص و مادر
         val base = AbjadEngine.calculateAbjad(
             person,
-            parentsForEngine,
+            mother,
             settings
         )
-
-        val motherKabir = mother?.let {
-            AbjadEngine.calculateSingleNameKabir(it, settings)
-        }
 
         val fatherKabir = father?.let {
             AbjadEngine.calculateSingleNameKabir(it, settings)
         }
 
+        val threeNameTotal = if (fatherKabir != null) {
+            base.kabirSum + (base.motherKabirSum ?: 0) + fatherKabir
+        } else {
+            null
+        }
+
         return base.copy(
-            motherName = mother,
-            motherKabirSum = motherKabir,
+            motherNameEnergy = mother?.let { statusOf(it) },
             fatherName = father,
             fatherKabirSum = fatherKabir,
-            motherNameEnergy = mother?.let { statusOf(it) },
-            fatherNameEnergy = father?.let { statusOf(it) }
+            fatherNameEnergy = father?.let { statusOf(it) },
+            threeNameTotalKabir = threeNameTotal
         )
     }
 }
