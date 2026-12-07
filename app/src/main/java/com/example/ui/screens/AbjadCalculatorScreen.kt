@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material3.Card
@@ -31,14 +32,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.engine.ThreeNameAbjad
 import com.example.ui.components.CosmicShareCard
 import com.example.ui.components.LetterBreakdownCard
+import com.example.ui.components.ThreeNameResultCard
 import com.example.ui.theme.CosmicGold
 import com.example.viewmodel.CosmicViewModel
 
@@ -52,9 +59,25 @@ fun AbjadCalculatorScreen(
 
     val nameInput by viewModel.calcNameInput.collectAsState()
     val motherInput by viewModel.calcMotherInput.collectAsState()
-    val calculationResult by viewModel.calculationResult.collectAsState()
+
+    // نام پدر در همین صفحه نگهداری می‌شود و با چرخش گوشی هم پاک نمی‌شود
+    var fatherInput by rememberSaveable { mutableStateOf("") }
 
     val scrollState = rememberScrollState()
+
+    val calculationResult = remember(
+        nameInput,
+        motherInput,
+        fatherInput,
+        settings
+    ) {
+        ThreeNameAbjad.calculate(
+            name = nameInput,
+            motherName = motherInput,
+            fatherName = fatherInput,
+            settings = settings
+        )
+    }
 
     Column(
         modifier = modifier
@@ -63,7 +86,7 @@ fun AbjadCalculatorScreen(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Hero Intro Card
+        // کارت معرفی
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -83,19 +106,27 @@ fun AbjadCalculatorScreen(
                     tint = CosmicGold,
                     modifier = Modifier.size(28.dp)
                 )
+
                 Spacer(modifier = Modifier.width(12.dp))
+
                 Column {
                     Text(
-                        text = if (isFa) "محاسبه ابجد کبیر و صغیر و طالع فلکی" else "Abjad & Cosmic Astrology Calculator",
+                        text = if (isFa) {
+                            "محاسبه ابجد کبیر و صغیر و طالع فلکی"
+                        } else {
+                            "Abjad & Cosmic Astrology Calculator"
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+
                     Text(
-                        text = if (isFa)
-                            "قواعد دقیق: حروف (گ، چ، پ، ژ) با ارزش صفر، همراه با تعیین کوکب، طبع و عنصر"
-                        else
-                            "Strict rules: G, Ch, P, Zh evaluated as ZERO; computes ruling planet & elemental matrix",
+                        text = if (isFa) {
+                            "طالع از مجموع ابجد نام شخص، مادر و پدر استخراج می‌شود"
+                        } else {
+                            "Zodiac derived from the Abjad sum of person, mother and father"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp
@@ -106,14 +137,28 @@ fun AbjadCalculatorScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Name Input
+        // ۱. نام شخص
         OutlinedTextField(
             value = nameInput,
             onValueChange = { viewModel.onCalcNameChanged(it) },
-            label = { Text(if (isFa) "نام شخص" else "Individual's Name") },
-            placeholder = { Text(if (isFa) "مثال: آرش، کوروش، سارا..." else "e.g. Cyrus, Oliver, Elena...") },
+            label = {
+                Text(if (isFa) "نام شخص" else "Individual's Name")
+            },
+            placeholder = {
+                Text(
+                    if (isFa) {
+                        "مثال: آرش، کوروش، سارا..."
+                    } else {
+                        "e.g. Cyrus, Oliver, Elena..."
+                    }
+                )
+            },
             leadingIcon = {
-                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(
+                    Icons.Default.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
             },
             trailingIcon = {
                 if (nameInput.isNotEmpty()) {
@@ -131,14 +176,34 @@ fun AbjadCalculatorScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Mother's Name Input (Optional)
+        // ۲. نام مادر
         OutlinedTextField(
             value = motherInput,
             onValueChange = { viewModel.onCalcMotherChanged(it) },
-            label = { Text(if (isFa) "نام مادر (اختیاری جهت طالع‌بینی)" else "Mother's Name (Optional for Astrology)") },
-            placeholder = { Text(if (isFa) "جهت استخراج برج، طبع و کوکب حاکم" else "For Zodiac, Element & Ruling Planet") },
+            label = {
+                Text(
+                    if (isFa) {
+                        "نام مادر (اختیاری جهت طالع‌بینی)"
+                    } else {
+                        "Mother's Name (Optional for Astrology)"
+                    }
+                )
+            },
+            placeholder = {
+                Text(
+                    if (isFa) {
+                        "جهت استخراج برج، طبع و کوکب حاکم"
+                    } else {
+                        "For Zodiac, Element & Ruling Planet"
+                    }
+                )
+            },
             leadingIcon = {
-                Icon(Icons.Default.PersonOutline, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                Icon(
+                    Icons.Default.PersonOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary
+                )
             },
             trailingIcon = {
                 if (motherInput.isNotEmpty()) {
@@ -154,9 +219,54 @@ fun AbjadCalculatorScreen(
             shape = RoundedCornerShape(14.dp)
         )
 
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // ۳. نام پدر
+        OutlinedTextField(
+            value = fatherInput,
+            onValueChange = { fatherInput = it },
+            label = {
+                Text(
+                    if (isFa) {
+                        "نام پدر (اختیاری جهت طالع‌بینی)"
+                    } else {
+                        "Father's Name (Optional for Astrology)"
+                    }
+                )
+            },
+            placeholder = {
+                Text(
+                    if (isFa) {
+                        "در صورت ورود، در مجموع طالع لحاظ می‌شود"
+                    } else {
+                        "If entered, it is added to the zodiac sum"
+                    }
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    Icons.Default.Face,
+                    contentDescription = null,
+                    tint = CosmicGold
+                )
+            },
+            trailingIcon = {
+                if (fatherInput.isNotEmpty()) {
+                    IconButton(onClick = { fatherInput = "" }) {
+                        Icon(Icons.Default.Clear, contentDescription = "Clear")
+                    }
+                }
+            },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_calc_father"),
+            shape = RoundedCornerShape(14.dp)
+        )
+
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Results Section
+        // نتایج
         AnimatedVisibility(
             visible = calculationResult != null,
             enter = fadeIn(),
@@ -167,13 +277,16 @@ fun AbjadCalculatorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // 1. Detailed Breakdown Card
                     LetterBreakdownCard(
                         breakdowns = res.breakdowns,
                         isPersian = isFa
                     )
 
-                    // 2. Cosmic Astrological Profile & Export Card
+                    ThreeNameResultCard(
+                        result = res,
+                        isPersian = isFa
+                    )
+
                     CosmicShareCard(
                         result = res,
                         isPersian = isFa
@@ -182,9 +295,10 @@ fun AbjadCalculatorScreen(
             }
         }
 
-        // Empty State Helper
+        // حالت خالی
         if (calculationResult == null) {
             Spacer(modifier = Modifier.height(40.dp))
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -196,18 +310,27 @@ fun AbjadCalculatorScreen(
                     color = CosmicGold.copy(alpha = 0.6f),
                     letterSpacing = 2.sp
                 )
+
                 Spacer(modifier = Modifier.height(12.dp))
+
                 Text(
-                    text = if (isFa) "نام مورد نظر را وارد نمایید" else "Enter a name to begin calculation",
+                    text = if (isFa) {
+                        "نام مورد نظر را وارد نمایید"
+                    } else {
+                        "Enter a name to begin calculation"
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
                 Spacer(modifier = Modifier.height(6.dp))
+
                 Text(
-                    text = if (isFa)
-                        "محاسبه بلافاصله با تفکیک دقیق حروف، سنجش سعد و نحس و تعیین طالع فلکی انجام می‌شود."
-                    else
-                        "Instant Abjad computation with letter breakdown, Sa'd/Nahs energy resonance, and zodiac matrix.",
+                    text = if (isFa) {
+                        "محاسبه بلافاصله انجام می‌شود. با وارد کردن نام مادر و پدر، طالع از مجموع هر سه نام ساخته می‌شود."
+                    } else {
+                        "Instant calculation. Adding mother and father names builds the zodiac from all three."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     fontSize = 12.sp
