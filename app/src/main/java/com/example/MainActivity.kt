@@ -7,24 +7,49 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.components.CosmicBottomNavigationBar
 import com.example.ui.components.CosmicNavigationDrawerContent
 import com.example.ui.components.CosmicTopBar
 import com.example.ui.screens.AbjadCalculatorScreen
+import com.example.ui.screens.AstroCalendarScreen
 import com.example.ui.screens.CompatibilityScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.NameEnergyScreen
@@ -46,11 +71,14 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsState()
             val currentNav by viewModel.currentNav.collectAsState()
 
-            val layoutDirection = if (settings.isPersian) LayoutDirection.Rtl else LayoutDirection.Ltr
+            val layoutDirection = if (settings.isPersian) {
+                LayoutDirection.Rtl
+            } else {
+                LayoutDirection.Ltr
+            }
 
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                CosmicAbjadTheme(darkTheme = settings.isDarkMode) {
-                    CosmicApp(
+                CosmicAbjadTheme(darkTheme = settings.isDarkMode) {                    CosmicApp(
                         viewModel = viewModel,
                         currentNav = currentNav,
                         isPersian = settings.isPersian,
@@ -72,7 +100,10 @@ fun CosmicApp(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
 
-    // Back navigation: if drawer is open, close drawer first. If on secondary screen, go back to calculator
+    // زبانه انتخاب‌شده در بخش آسمان: 0 = ساعات کواکب، 1 = تقویم نجومی
+    var skyTab by rememberSaveable { mutableStateOf(0) }
+
+    // دکمه برگشت: اول منو بسته می‌شود، بعد به صفحه محاسبه‌گر برمی‌گردد
     BackHandler(enabled = drawerState.isOpen || currentNav != AppNavDestination.CALCULATOR) {
         if (drawerState.isOpen) {
             coroutineScope.launch { drawerState.close() }
@@ -130,21 +161,92 @@ fun CosmicApp(
                     AppNavDestination.CALCULATOR -> {
                         AbjadCalculatorScreen(viewModel = viewModel)
                     }
+
                     AppNavDestination.BIRTH_CHART -> {
                         com.example.ui.screens.BirthChartScreen(viewModel = viewModel)
                     }
+
                     AppNavDestination.NAME_ENERGY_FINDER -> {
                         NameEnergyScreen(viewModel = viewModel)
                     }
+
                     AppNavDestination.COMPATIBILITY -> {
                         CompatibilityScreen(viewModel = viewModel)
                     }
+
                     AppNavDestination.PLANETARY_HOURS -> {
-                        PlanetaryHoursScreen(viewModel = viewModel)
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            TabRow(
+                                selectedTabIndex = skyTab,
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                contentColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .testTag("sky_tab_row")
+                            ) {
+                                Tab(
+                                    selected = skyTab == 0,
+                                    onClick = { skyTab = 0 },
+                                    modifier = Modifier.testTag("tab_planetary_hours"),
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Schedule,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (isPersian) "ساعات کواکب" else "Planetary Hours",
+                                                fontWeight = if (skyTab == 0) FontWeight.Bold else FontWeight.Normal,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+                                )
+
+                                Tab(
+                                    selected = skyTab == 1,
+                                    onClick = { skyTab = 1 },
+                                    modifier = Modifier.testTag("tab_astro_calendar"),
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarMonth,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (isPersian) "تقویم نجومی" else "Astro Calendar",
+                                                fontWeight = if (skyTab == 1) FontWeight.Bold else FontWeight.Normal,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (skyTab == 0) {
+                                PlanetaryHoursScreen(
+                                    viewModel = viewModel,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                AstroCalendarScreen(
+                                    viewModel = viewModel,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
+
                     AppNavDestination.HISTORY -> {
                         HistoryScreen(viewModel = viewModel)
                     }
+
                     AppNavDestination.SETTINGS -> {
                         SettingsScreen(viewModel = viewModel)
                     }
