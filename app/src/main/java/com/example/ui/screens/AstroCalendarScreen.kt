@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Public
@@ -29,6 +31,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +40,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,8 +65,6 @@ import com.example.ui.theme.LowFrequencyNahsRed
 import com.example.ui.theme.NeutralMotaadelAmber
 import com.example.ui.theme.StarlightCyan
 import com.example.viewmodel.CosmicViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 
@@ -74,18 +77,30 @@ fun AstroCalendarScreen(
     val isFa = settings.isPersian
     val refreshKey by viewModel.globalRefreshTrigger.collectAsState()
 
+    // کلید داده آنلاین: پیش‌فرض روشن
+    var useOnline by rememberSaveable { mutableStateOf(true) }
+
     var data by remember { mutableStateOf<AstroCalendarData?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(refreshKey) {
+    // با هر بار زدن دکمه بروزرسانی، داده آنلاین دوباره دانلود می‌شود
+    var lastRefreshKey by remember { mutableStateOf(refreshKey) }
+
+    LaunchedEffect(refreshKey, useOnline) {
         isLoading = true
         errorText = null
 
-        val outcome = withContext(Dispatchers.Default) {
-            runCatching {
-                AstroCalendarEngine.build(System.currentTimeMillis(), 30)
-            }
+        val forceRefresh = refreshKey != lastRefreshKey
+        lastRefreshKey = refreshKey
+
+        val outcome = runCatching {
+            AstroCalendarEngine.build(
+                nowMillis = System.currentTimeMillis(),
+                days = 30,
+                preferOnline = useOnline,
+                forceRefresh = forceRefresh
+            )
         }
 
         outcome
@@ -117,10 +132,18 @@ fun AstroCalendarScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = if (isFa) {
-                            "در حال محاسبه موقعیت کواکب و رویدادهای ۳۰ روز آینده..."
+                        text = if (useOnline) {
+                            if (isFa) {
+                                "در حال دریافت داده دقیق از سرورهای ناسا..."
+                            } else {
+                                "Fetching precise data from NASA servers..."
+                            }
                         } else {
-                            "Calculating planetary positions and events..."
+                            if (isFa) {
+                                "در حال محاسبه موقعیت کواکب و رویدادهای ۳۰ روز آینده..."
+                            } else {
+                                "Calculating planetary positions and events..."
+                            }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -153,6 +176,23 @@ fun AstroCalendarScreen(
         }
 
         item {
+            DataSourceCard(
+                isFa = isFa,
+                useOnline = useOnline,
+                isOnline = snapshot.isOnline,
+                onToggle = { useOnline = it }
+            )
+        }
+
+        if (snapshot.warningFa != null) {
+            item {
+                WarningBanner(
+                    text = if (isFa) snapshot.warningFa else snapshot.warningEn.orEmpty()
+                )
+            }
+        }
+
+        item {
             ScorpioBanner(
                 isFa = isFa,
                 isActive = snapshot.sky.isMoonInScorpio,
@@ -167,35 +207,23 @@ fun AstroCalendarScreen(
                 isFa = isFa,
                 moon = snapshot.sky.moon,
                 phaseSymbol = snapshot.sky.phase.symbol,
-                phaseName = if (isFa) {
-                    snapshot.sky.phase.nameFa
-                } else {
-                    snapshot.sky.phase.nameEn
-                },
+                phaseName = if (isFa) snapshot.sky.phase.nameFa else snapshot.sky.phase.nameEn,
                 illumination = snapshot.sky.phase.illuminationPercent,
                 ageDays = snapshot.sky.phase.ageDays,
                 mansionNumber = snapshot.sky.mansionIndex + 1,
-                mansionName = if (isFa) {
-                    snapshot.sky.mansionNameFa
-                } else {
-                    snapshot.sky.mansionNameEn
-                },
-                signEndMillis = snapshot.sky.moonSignEndMillis
+                mansionName = if (isFa) snapshot.sky.mansionNameFa else snapshot.sky.mansionNameEn,
+                signEndMillis = snapshot.sky.moonSignEndMillis,
+                siderealSign = snapshot.sky.siderealMoonSymbol + " " +
+                    (if (isFa) snapshot.sky.siderealMoonSignFa else snapshot.sky.siderealMoonSignEn)
             )
         }
 
         item {
-            PlanetsCard(
-                isFa = isFa,
-                planets = snapshot.sky.planets
-            )
+            PlanetsCard(isFa = isFa, planets = snapshot.sky.planets)
         }
 
         item {
-            RetrogradeCard(
-                isFa = isFa,
-                retrogrades = snapshot.sky.retrogrades
-            )
+            RetrogradeCard(isFa = isFa, retrogrades = snapshot.sky.retrogrades)
         }
 
         item {
@@ -212,11 +240,7 @@ fun AstroCalendarScreen(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = if (isFa) {
-                        "رویدادهای نجومی ۳۰ روز آینده"
-                    } else {
-                        "Astro Events, Next 30 Days"
-                    },
+                    text = if (isFa) "رویدادهای نجومی ۳۰ روز آینده" else "Astro Events, Next 30 Days",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = CosmicGold
@@ -229,7 +253,7 @@ fun AstroCalendarScreen(
         }
 
         item {
-            SourceNote(isFa = isFa)
+            SourceNote(isFa = isFa, isOnline = snapshot.isOnline)
         }
 
         item {
@@ -268,11 +292,7 @@ private fun HeaderCard(isFa: Boolean, nowMillis: Long) {
 
             Column {
                 Text(
-                    text = if (isFa) {
-                        "تقویم نجومی و دوره کواکب"
-                    } else {
-                        "Astronomical Calendar"
-                    },
+                    text = if (isFa) "تقویم نجومی و دوره کواکب" else "Astronomical Calendar",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -285,6 +305,100 @@ private fun HeaderCard(isFa: Boolean, nowMillis: Long) {
                     fontSize = 11.sp
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DataSourceCard(
+    isFa: Boolean,
+    useOnline: Boolean,
+    isOnline: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    val color = if (isOnline) HighFrequencySadGreen else NeutralMotaadelAmber
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(color.copy(alpha = 0.08f))
+            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("data_source_card")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isOnline) Icons.Default.Cloud else Icons.Default.CloudOff,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(22.dp)
+            )
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isFa) "داده آنلاین دقیق (ناسا)" else "Precise online data (NASA)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Text(
+                    text = if (isOnline) {
+                        if (isFa) "منبع فعلی: NASA JPL Horizons + USNO" else "Current source: NASA JPL Horizons + USNO"
+                    } else {
+                        if (isFa) "منبع فعلی: محاسبه داخلی برنامه" else "Current source: internal calculation"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 10.sp,
+                    color = color
+                )
+            }
+
+            Switch(
+                checked = useOnline,
+                onCheckedChange = onToggle,
+                modifier = Modifier.testTag("online_switch"),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.Black,
+                    checkedTrackColor = CosmicGold
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun WarningBanner(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(NeutralMotaadelAmber.copy(alpha = 0.12f))
+            .border(1.dp, NeutralMotaadelAmber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                tint = NeutralMotaadelAmber,
+                modifier = Modifier.size(18.dp)
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -311,11 +425,7 @@ private fun ScorpioBanner(
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = if (isActive) {
-                        Icons.Default.Warning
-                    } else {
-                        Icons.Default.Info
-                    },
+                    imageVector = if (isActive) Icons.Default.Warning else Icons.Default.Info,
                     contentDescription = null,
                     tint = color,
                     modifier = Modifier.size(20.dp)
@@ -339,11 +449,8 @@ private fun ScorpioBanner(
 
             val body = if (isActive) {
                 if (endMillis != null) {
-                    if (isFa) {
-                        "پایان این دوره: ${formatDateTime(endMillis, true)}"
-                    } else {
-                        "Ends at ${formatDateTime(endMillis, false)}"
-                    }
+                    if (isFa) "پایان این دوره: ${formatDateTime(endMillis, true)}"
+                    else "Ends at ${formatDateTime(endMillis, false)}"
                 } else {
                     if (isFa) "زمان پایان در بازه محاسبه یافت نشد." else "End time not found in range."
                 }
@@ -353,24 +460,14 @@ private fun ScorpioBanner(
                     val end = nextEndMillis?.let { formatDateTime(it, isFa) }
 
                     if (isFa) {
-                        if (end != null) {
-                            "دوره بعدی: از $start تا $end"
-                        } else {
-                            "دوره بعدی از $start آغاز می‌شود."
-                        }
+                        if (end != null) "دوره بعدی: از $start تا $end"
+                        else "دوره بعدی از $start آغاز می‌شود."
                     } else {
-                        if (end != null) {
-                            "Next period: $start to $end"
-                        } else {
-                            "Next period starts at $start"
-                        }
+                        if (end != null) "Next period: $start to $end"
+                        else "Next period starts at $start"
                     }
                 } else {
-                    if (isFa) {
-                        "در ۳۰ روز آینده دوره‌ای یافت نشد."
-                    } else {
-                        "No period found in the next 30 days."
-                    }
+                    if (isFa) "در ۳۰ روز آینده دوره‌ای یافت نشد." else "No period found in the next 30 days."
                 }
             }
 
@@ -393,16 +490,15 @@ private fun MoonCard(
     ageDays: Double,
     mansionNumber: Int,
     mansionName: String,
-    signEndMillis: Long?
+    signEndMillis: Long?,
+    siderealSign: String
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("moon_card"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = CardDefaults.outlinedCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -446,11 +542,19 @@ private fun MoonCard(
             )
 
             InfoLine(
-                label = if (isFa) "برج ماه" else "Moon sign",
+                label = if (isFa) "برج ماه (متحرک)" else "Moon sign (tropical)",
                 value = "${moon.zodiacSymbol} " +
                     (if (isFa) moon.zodiacSignFa else moon.zodiacSignEn) +
                     "  " + AstroCalendarEngine.formatDegree(moon.longitude),
                 color = CosmicPurple
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            InfoLine(
+                label = if (isFa) "برج ماه (صورت فلکی)" else "Moon sign (sidereal)",
+                value = siderealSign,
+                color = StarlightCyan
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -519,18 +623,12 @@ private fun PlanetsCard(isFa: Boolean, planets: List<PlanetPosition>) {
             .fillMaxWidth()
             .testTag("today_planets_card"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = CardDefaults.outlinedCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = if (isFa) {
-                    "موقعیت امروز کواکب"
-                } else {
-                    "Planetary Positions Today"
-                },
+                text = if (isFa) "موقعیت امروز کواکب" else "Planetary Positions Today",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = CosmicGold
@@ -625,15 +723,10 @@ private fun RetrogradeCard(isFa: Boolean, retrogrades: List<PlanetPosition>) {
 
             Text(
                 text = if (retrogrades.isEmpty()) {
-                    if (isFa) {
-                        "امروز هیچ سیاره‌ای رجعی نیست."
-                    } else {
-                        "No planet is retrograde today."
-                    }
+                    if (isFa) "امروز هیچ سیاره‌ای رجعی نیست." else "No planet is retrograde today."
                 } else {
                     retrogrades.joinToString(if (isFa) "، " else ", ") { planet ->
-                        (if (isFa) planet.nameFa else planet.nameEn) +
-                            " (" + planet.zodiacSymbol + ")"
+                        (if (isFa) planet.nameFa else planet.nameEn) + " (" + planet.zodiacSymbol + ")"
                     }
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -661,9 +754,7 @@ private fun EventRow(event: AstroEvent, isFa: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = CardDefaults.outlinedCardBorder()
     ) {
         Row(
@@ -720,7 +811,7 @@ private fun EventRow(event: AstroEvent, isFa: Boolean) {
 }
 
 @Composable
-private fun SourceNote(isFa: Boolean) {
+private fun SourceNote(isFa: Boolean, isOnline: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -729,14 +820,24 @@ private fun SourceNote(isFa: Boolean) {
             .padding(12.dp)
     ) {
         Text(
-            text = if (isFa) {
-                "همه ارقام این صفحه با همان موتور نجومی زایچه محاسبه می‌شوند و به اینترنت نیاز ندارند. " +
-                    "برج‌ها بر مبنای منطقةالبروج متحرک (Tropical) هستند و منازل قمر از ابتدای برج حمل تقسیم شده‌اند. " +
-                    "ساعت‌ها بر اساس منطقه زمانی همین گوشی نمایش داده می‌شوند."
+            text = if (isOnline) {
+                if (isFa) {
+                    "موقعیت اجرام از NASA JPL Horizons (افمریس DE441) و لحظه فازهای ماه از USNO گرفته شده است. " +
+                        "برج‌ها بر مبنای منطقةالبروج متحرک (Tropical) و برج صورت فلکی با آیانامشای لاهیری است. " +
+                        "منازل قمر از ابتدای برج حمل تقسیم شده‌اند. ساعت‌ها بر اساس منطقه زمانی همین گوشی هستند."
+                } else {
+                    "Positions from NASA JPL Horizons (DE441) and lunar phase times from USNO. " +
+                        "Signs use the tropical zodiac; the sidereal sign uses the Lahiri ayanamsa. " +
+                        "Mansions are divided from 0 Aries. Times use this phone's time zone."
+                }
             } else {
-                "All values are computed by the same natal engine and need no internet. " +
-                    "Signs use the tropical zodiac and mansions are divided from 0 Aries. " +
-                    "Times use this phone's time zone."
+                if (isFa) {
+                    "این نتایج با موتور داخلی برنامه محاسبه شده‌اند. برای دقت بیشتر، کلید «داده آنلاین دقیق» را روشن کنید و اینترنت را وصل نمایید. " +
+                        "برج‌ها بر مبنای منطقةالبروج متحرک و ساعت‌ها بر اساس منطقه زمانی همین گوشی هستند."
+                } else {
+                    "Computed by the internal engine. For higher precision turn on the online switch and connect to the internet. " +
+                        "Signs use the tropical zodiac and times use this phone's time zone."
+                }
             },
             style = MaterialTheme.typography.bodySmall,
             fontSize = 10.sp,
@@ -784,10 +885,7 @@ private fun formatDateTime(millis: Long, isFa: Boolean): String {
         val monthName = AstroJalali.MONTHS_FA[(jalali.second - 1).coerceIn(0, 11)]
         val weekday = persianWeekday(calendar.get(Calendar.DAY_OF_WEEK))
 
-        localNumber(
-            "$weekday ${jalali.third} $monthName ${jalali.first} ساعت $time",
-            true
-        )
+        localNumber("$weekday ${jalali.third} $monthName ${jalali.first} ساعت $time", true)
     } else {
         "$gy/${twoDigits(gm)}/${twoDigits(gd)} at $time"
     }
