@@ -299,7 +299,25 @@ object AstroCalendarEngine {
     val MANSIONS_FA: List<String> = MANSION_LIST_FA
     val MANSIONS_EN: List<String> = MANSION_LIST_EN
 
-    private var cachedEphemeris: OnlineEphemeris? = null
+    /**
+     * حافظه داده آنلاین. برای هر روز شروع یک کش جدا نگه داشته می‌شود تا
+     * جابه‌جایی بین امروز و تاریخ‌های دلخواه بدون دانلود مجدد سریع باشد.
+     */
+    private val ephemerisCache = LinkedHashMap<String, OnlineEphemeris>()
+
+    private val MAX_CACHE_ENTRIES = 6
+
+    private fun cacheKeyFor(millis: Long): String {
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        calendar.timeInMillis = millis
+        return String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH) + 1,
+            calendar.get(Calendar.DAY_OF_MONTH)
+        )
+    }
 
     fun signIndexOf(longitude: Double): Int = signOf(longitude)
 
@@ -365,7 +383,8 @@ object AstroCalendarEngine {
             }
         }
 
-        val reusable = cachedEphemeris
+        val cacheKey = cacheKeyFor(nowMillis)
+        val reusable = ephemerisCache[cacheKey]
         val isFresh = reusable != null &&
             !forceRefresh &&
             nowMillis >= reusable.startMillis &&
@@ -382,7 +401,12 @@ object AstroCalendarEngine {
             ephemeris = outcome.getOrNull()
 
             if (ephemeris != null) {
-                cachedEphemeris = ephemeris
+                ephemerisCache[cacheKey] = ephemeris
+
+                while (ephemerisCache.size > MAX_CACHE_ENTRIES) {
+                    val eldest = ephemerisCache.keys.firstOrNull() ?: break
+                    ephemerisCache.remove(eldest)
+                }
             } else {
                 failureMessage = outcome.exceptionOrNull()?.message
             }
@@ -506,7 +530,7 @@ object AstroCalendarEngine {
         val step = if (isOnline) HOUR else 6 * HOUR
         val count = (days * DAY / step).toInt()
 
-        val times = LongArray(count + 1) { nowMillis + it * step }
+        val times = LongArray(count + 1){ nowMillis + it * step }
         val snapshots = Array(count + 1) { provider.at(times[it]) }
 
         val current = snapshots[0]
@@ -540,7 +564,7 @@ object AstroCalendarEngine {
                             symbol = "♏",
                             titleFa = "شروع قمر در عقرب",
                             titleEn = "Moon enters Scorpio",
-                            detailFa = "ماه وارد برج عقرب می‌شود و تا خروج از آن، زمان نامناسب شمرده می‌شود.",
+                            detailFa = "ماه وارد برج عقرب می‌شود. در سنت قدیم این بازه برای شروع کار تازه، عقد، سفر و خرید مهم نامناسب دانسته می‌شود.",
                             detailEn = "The Moon enters Scorpio and stays there until it changes sign."
                         )
                     )
@@ -557,7 +581,7 @@ object AstroCalendarEngine {
                             symbol = "♏",
                             titleFa = "پایان قمر در عقرب",
                             titleEn = "Moon leaves Scorpio",
-                            detailFa = "ماه از برج عقرب خارج و وارد برج ${SIGN_LIST_FA[sign]} می‌شود.",
+                            detailFa = "ماه از عقرب بیرون می‌آید و وارد ${SIGN_LIST_FA[sign]} می‌شود. از این لحظه آسمان دوباره عادی است.",
                             detailEn = "The Moon leaves Scorpio and enters ${SIGN_LIST_EN[sign]}."
                         )
                     )
@@ -569,9 +593,9 @@ object AstroCalendarEngine {
                             millis = exact,
                             type = AstroEventType.MOON_SIGN,
                             symbol = SIGN_LIST_SYMBOL[sign],
-                            titleFa = "ماه در برج ${SIGN_LIST_FA[sign]}",
+                            titleFa = "ماه به برج ${SIGN_LIST_FA[sign]} می‌رود",
                             titleEn = "Moon in ${SIGN_LIST_EN[sign]}",
-                            detailFa = "ماه از برج ${SIGN_LIST_FA[previousSign]} خارج و وارد ${SIGN_LIST_FA[sign]} می‌شود.",
+                            detailFa = "ماه حدود دو روز و نیم در هر برج می‌ماند. حالا از ${SIGN_LIST_FA[previousSign]} به ${SIGN_LIST_FA[sign]} جابه‌جا می‌شود.",
                             detailEn = "The Moon moves from ${SIGN_LIST_EN[previousSign]} into ${SIGN_LIST_EN[sign]}."
                         )
                     )
@@ -638,9 +662,9 @@ object AstroCalendarEngine {
                             millis = exact,
                             type = AstroEventType.PLANET_SIGN,
                             symbol = BODY_SYMBOL[body],
-                            titleFa = "${BODY_FA[body]} وارد برج ${SIGN_LIST_FA[sign]} می‌شود",
+                            titleFa = "${BODY_FA[body]} به برج ${SIGN_LIST_FA[sign]} می‌رود",
                             titleEn = "${BODY_EN[body]} enters ${SIGN_LIST_EN[sign]}",
-                            detailFa = "${BODY_FA[body]} از برج ${SIGN_LIST_FA[previousSign]} به ${SIGN_LIST_FA[sign]} منتقل می‌شود.",
+                            detailFa = "${BODY_FA[body]} از ${SIGN_LIST_FA[previousSign]} به ${SIGN_LIST_FA[sign]} منتقل می‌شود. این جابه‌جایی چند هفته تا چند ماه اثر دارد.",
                             detailEn = "${BODY_EN[body]} moves from ${SIGN_LIST_EN[previousSign]} into ${SIGN_LIST_EN[sign]}."
                         )
                     )
@@ -667,7 +691,7 @@ object AstroCalendarEngine {
                                 symbol = BODY_SYMBOL[body],
                                 titleFa = "${BODY_FA[body]} رجعی می‌شود ℞",
                                 titleEn = "${BODY_EN[body]} turns retrograde ℞",
-                                detailFa = "${BODY_FA[body]} در برج ${SIGN_LIST_FA[signNow]} حرکت ظاهری خود را معکوس می‌کند.",
+                                detailFa = "از این لحظه ${BODY_FA[body]} در برج ${SIGN_LIST_FA[signNow]} از زمین به‌نظر عقب‌گرد می‌کند. دوره مرور و بازبینی، نه شروع تازه.",
                                 detailEn = "${BODY_EN[body]} starts retrograde motion in ${SIGN_LIST_EN[signNow]}.",
                                 isApproximate = !isOnline
                             )
@@ -678,7 +702,7 @@ object AstroCalendarEngine {
                                 symbol = BODY_SYMBOL[body],
                                 titleFa = "${BODY_FA[body]} مستقیم می‌شود",
                                 titleEn = "${BODY_EN[body]} turns direct",
-                                detailFa = "${BODY_FA[body]} در برج ${SIGN_LIST_FA[signNow]} به حرکت مستقیم بازمی‌گردد.",
+                                detailFa = "${BODY_FA[body]} در برج ${SIGN_LIST_FA[signNow]} دوباره رو به جلو حرکت می‌کند. کارهای معطل‌مانده راه می‌افتند.",
                                 detailEn = "${BODY_EN[body]} returns to direct motion in ${SIGN_LIST_EN[signNow]}.",
                                 isApproximate = !isOnline
                             )
@@ -736,9 +760,9 @@ object AstroCalendarEngine {
     ): AstroEvent {
         val titleFa = when (type) {
             AstroEventType.NEW_MOON -> "ماه نو (محاق)"
-            AstroEventType.FIRST_QUARTER -> "تربیع اول"
-            AstroEventType.FULL_MOON -> "بدر کامل"
-            else -> "تربیع آخر"
+            AstroEventType.FIRST_QUARTER -> "تربیع اول (نیمه رو به رشد)"
+            AstroEventType.FULL_MOON -> "ماه کامل (بدر)"
+            else -> "تربیع آخر (نیمه رو به کاهش)"
         }
 
         val titleEn = when (type) {
@@ -755,6 +779,13 @@ object AstroCalendarEngine {
             else -> "🌗"
         }
 
+        val simpleFa = when (type) {
+            AstroEventType.NEW_MOON -> "ماه کاملاً تاریک است و ماه قمری تازه شروع می‌شود. وقت نیت کردن و شروع."
+            AstroEventType.FIRST_QUARTER -> "نیمی از ماه روشن است و رو به کامل شدن می‌رود. وقت ادامه دادن کارها."
+            AstroEventType.FULL_MOON -> "ماه کاملاً روشن و گرد است. اوج انرژی ماه و شلوغ‌ترین شب ماه."
+            else -> "نیمی از ماه روشن است و رو به تاریکی می‌رود. وقت جمع‌کردن و رها کردن."
+        }
+
         val moonSign = signOf(provider.at(millis).longitudes[1])
 
         return AstroEvent(
@@ -763,14 +794,14 @@ object AstroCalendarEngine {
             symbol = symbol,
             titleFa = titleFa,
             titleEn = titleEn,
-            detailFa = "ماه در برج ${SIGN_LIST_FA[moonSign]} قرار دارد.",
+            detailFa = "$simpleFa ماه در برج ${SIGN_LIST_FA[moonSign]} است.",
             detailEn = "The Moon is in ${SIGN_LIST_EN[moonSign]}.",
             isApproximate = approximate
         )
     }
 }
 
-/** تبدیل تاریخ میلادی به شمسی برای نمایش رویدادها */
+/** تبدیل تاریخ میلادی و شمسی برای صفحه تقویم */
 object AstroJalali {
 
     fun toJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
@@ -803,6 +834,57 @@ object AstroJalali {
         }
 
         return Triple(jy, jm, jd)
+    }
+
+    fun toGregorian(jy: Int, jm: Int, jd: Int): Triple<Int, Int, Int> {
+        val y = jy + 1595
+        var days = -355668 + 365 * y + (y / 33) * 8 + ((y % 33) + 3) / 4 + jd +
+            (if (jm < 7) (jm - 1) * 31 else (jm - 7) * 30 + 186)
+
+        var gy = 400 * (days / 146097)
+        days %= 146097
+
+        if (days > 36524) {
+            days--
+            gy += 100 * (days / 36524)
+            days %= 36524
+            if (days >= 365) days++
+        }
+
+        gy += 4 * (days / 1461)
+        days %= 1461
+
+        if (days > 365) {
+            gy += (days - 1) / 365
+            days = (days - 1) % 365
+        }
+
+        var gd = days + 1
+        val leap = (gy % 4 == 0 && gy % 100 != 0) || gy % 400 == 0
+        val months = intArrayOf(0, 31, if (leap) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+        var gm = 0
+        while (gm < 13 && gd > months[gm]) {
+            gd -= months[gm]
+            gm++
+        }
+
+        return Triple(gy, gm, gd)
+    }
+
+    fun isValidJalali(jy: Int, jm: Int, jd: Int): Boolean {
+        if (jy !in 1200..1500) return false
+        if (jm !in 1..12) return false
+
+        val maxDay = if (jm <= 6) 31 else 30
+        if (jd !in 1..maxDay) return false
+
+        if (jm == 12 && jd == 30) {
+            val g = toGregorian(jy, jm, jd)
+            return toJalali(g.first, g.second, g.third) == Triple(jy, jm, jd)
+        }
+
+        return true
     }
 
     val MONTHS_FA = listOf(
