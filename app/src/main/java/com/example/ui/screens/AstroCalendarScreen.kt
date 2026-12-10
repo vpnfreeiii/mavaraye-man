@@ -1,7 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,23 +23,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -44,10 +58,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +82,7 @@ import com.example.engine.AstroCalendarEngine
 import com.example.engine.AstroEvent
 import com.example.engine.AstroEventType
 import com.example.engine.AstroJalali
+import com.example.engine.TiamnesisCalendar
 import com.example.model.PlanetPosition
 import com.example.ui.theme.CosmicGold
 import com.example.ui.theme.CosmicPurple
@@ -67,6 +94,13 @@ import com.example.ui.theme.StarlightCyan
 import com.example.viewmodel.CosmicViewModel
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
+
+private const val DAY_MS = 86_400_000L
 
 @Composable
 fun AstroCalendarScreen(
@@ -77,27 +111,31 @@ fun AstroCalendarScreen(
     val isFa = settings.isPersian
     val refreshKey by viewModel.globalRefreshTrigger.collectAsState()
 
-    // کلید داده آنلاین: پیش‌فرض روشن
     var useOnline by rememberSaveable { mutableStateOf(true) }
+
+    // تاریخ هدف: صفر یعنی همین حالا
+    var targetMillis by rememberSaveable { mutableStateOf(0L) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showScience by rememberSaveable { mutableStateOf(false) }
 
     var data by remember { mutableStateOf<AstroCalendarData?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorText by remember { mutableStateOf<String?>(null) }
-
-    // با هر بار زدن دکمه بروزرسانی، داده آنلاین دوباره دانلود می‌شود
     var lastRefreshKey by remember { mutableStateOf(refreshKey) }
 
-    LaunchedEffect(refreshKey, useOnline) {
+    LaunchedEffect(refreshKey, useOnline, targetMillis) {
         isLoading = true
         errorText = null
 
         val forceRefresh = refreshKey != lastRefreshKey
         lastRefreshKey = refreshKey
 
+        val moment = if (targetMillis == 0L) System.currentTimeMillis() else targetMillis
+
         val outcome = runCatching {
             AstroCalendarEngine.build(
-                nowMillis = System.currentTimeMillis(),
-                days = 30,
+                nowMillis = moment,
+                days = 40,
                 preferOnline = useOnline,
                 forceRefresh = forceRefresh
             )
@@ -110,9 +148,9 @@ fun AstroCalendarScreen(
             }
             .onFailure {
                 errorText = if (isFa) {
-                    "محاسبه تقویم نجومی انجام نشد. دکمه بروزرسانی بالای صفحه را بزنید."
+                    "محاسبه انجام نشد. دکمه بروزرسانی بالای صفحه را بزنید."
                 } else {
-                    "Astro calendar calculation failed. Tap refresh at the top."
+                    "Calculation failed. Tap refresh at the top."
                 }
                 isLoading = false
             }
@@ -121,191 +159,1350 @@ fun AstroCalendarScreen(
     val snapshot = data
 
     if (isLoading || snapshot == null) {
-        Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (errorText == null) {
-                    CircularProgressIndicator(color = CosmicGold)
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = if (useOnline) {
-                            if (isFa) {
-                                "در حال دریافت داده دقیق از سرورهای ناسا..."
-                            } else {
-                                "Fetching precise data from NASA servers..."
-                            }
-                        } else {
-                            if (isFa) {
-                                "در حال محاسبه موقعیت کواکب و رویدادهای ۳۰ روز آینده..."
-                            } else {
-                                "Calculating planetary positions and events..."
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp)
-                    )
-                } else {
-                    Text(
-                        text = errorText.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LowFrequencyNahsRed,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp)
-                    )
-                }
-            }
-        }
+        LoadingView(
+            modifier = modifier,
+            isFa = isFa,
+            useOnline = useOnline,
+            errorText = errorText
+        )
         return
     }
+
+    val isToday = targetMillis == 0L
+    val moment = snapshot.sky.nowMillis
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("astro_calendar_screen"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 14.dp, end = 14.dp, top = 8.dp, bottom = 40.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            HeaderCard(isFa = isFa, nowMillis = snapshot.sky.nowMillis)
-        }
 
+        // ۱) قهرمان صفحه: ماه زنده
         item {
-            DataSourceCard(
+            MoonHeroCard(
                 isFa = isFa,
-                useOnline = useOnline,
-                isOnline = snapshot.isOnline,
-                onToggle = { useOnline = it }
+                illumination = snapshot.sky.phase.illuminationPercent,
+                elongation = snapshot.sky.phase.elongation,
+                phaseName = if (isFa) snapshot.sky.phase.nameFa else snapshot.sky.phase.nameEn,
+                ageDays = snapshot.sky.phase.ageDays,
+                moonSignFa = snapshot.sky.moon.zodiacSignFa,
+                moonSignEn = snapshot.sky.moon.zodiacSignEn,
+                moonSymbol = snapshot.sky.moon.zodiacSymbol,
+                momentMillis = moment,
+                isToday = isToday
             )
         }
 
+        // ۲) جمله وضعیت، به زبان آدمیزاد
+        item {
+            LiveStatusCard(
+                isFa = isFa,
+                data = snapshot,
+                momentMillis = moment,
+                isToday = isToday
+            )
+        }
+
+        // ۳) شمارش معکوس رویدادهای مهم
+        item {
+            CountdownStrip(
+                isFa = isFa,
+                data = snapshot,
+                momentMillis = moment
+            )
+        }
+
+        // ۴) برو به تاریخ
+        item {
+            DateJumpCard(
+                isFa = isFa,
+                isOpen = showDatePicker,
+                isToday = isToday,
+                momentMillis = moment,
+                onToggle = { showDatePicker = !showDatePicker },
+                onPick = { millis ->
+                    targetMillis = millis
+                    showDatePicker = false
+                },
+                onReset = {
+                    targetMillis = 0L
+                    showDatePicker = false
+                }
+            )
+        }
+
+        // ۵) انرژی روز (تیامنسیس)
+        item {
+            DayEnergyCard(isFa = isFa, momentMillis = moment)
+        }
+
+        // ۶) هشدار آفلاین
         if (snapshot.warningFa != null) {
             item {
-                WarningBanner(
-                    text = if (isFa) snapshot.warningFa else snapshot.warningEn.orEmpty()
+                WarningBanner(text = if (isFa) snapshot.warningFa else snapshot.warningEn.orEmpty())
+            }
+        }
+
+        // ۷) رویدادهای پیش رو، گروه‌بندی‌شده بر اساس روز
+        item {
+            SectionTitle(
+                text = if (isFa) "چه اتفاقی در راه است" else "What is coming",
+                icon = Icons.Default.CalendarMonth
+            )
+        }
+
+        val grouped = snapshot.events
+            .filter { it.millis >= moment && it.millis <= moment + 30 * DAY_MS }
+            .groupBy { dayKeyOf(it.millis) }
+            .toList()
+            .sortedBy { it.second.firstOrNull()?.millis ?: 0L }
+
+        if (grouped.isEmpty()) {
+            item {
+                EmptyEventsCard(isFa = isFa)
+            }
+        }
+
+        grouped.forEach { (_, dayEvents) ->
+            val dayMillis = dayEvents.first().millis
+
+            item {
+                DayHeader(isFa = isFa, dayMillis = dayMillis, baseMillis = moment)
+            }
+
+            items(dayEvents.size) { index ->
+                EventCard(event = dayEvents[index], isFa = isFa)
+            }
+        }
+
+        // ۸) بخش فنی، جمع‌شده
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+
+            ScienceToggle(
+                isFa = isFa,
+                isOpen = showScience,
+                onToggle = { showScience = !showScience }
+            )
+        }
+
+        if (showScience) {
+            item {
+                DataSourceCard(
+                    isFa = isFa,
+                    useOnline = useOnline,
+                    isOnline = snapshot.isOnline,
+                    onToggle = { useOnline = it }
+                )
+            }
+
+            item {
+                MoonDetailCard(
+                    isFa = isFa,
+                    moon = snapshot.sky.moon,
+                    siderealSign = snapshot.sky.siderealMoonSymbol + " " +
+                        (if (isFa) snapshot.sky.siderealMoonSignFa else snapshot.sky.siderealMoonSignEn),
+                    mansionNumber = snapshot.sky.mansionIndex + 1,
+                    mansionName = if (isFa) snapshot.sky.mansionNameFa else snapshot.sky.mansionNameEn,
+                    ageDays = snapshot.sky.phase.ageDays,
+                    signEndMillis = snapshot.sky.moonSignEndMillis
+                )
+            }
+
+            item {
+                PlanetsCard(isFa = isFa, planets = snapshot.sky.planets)
+            }
+
+            item {
+                RetrogradeCard(isFa = isFa, retrogrades = snapshot.sky.retrogrades)
+            }
+
+            item {
+                SourceNote(isFa = isFa, isOnline = snapshot.isOnline)
+            }
+        }
+    }
+}
+
+// ======================================================================
+//  ۱) کارت ماه زنده
+// ======================================================================
+
+@Composable
+private fun MoonHeroCard(
+    isFa: Boolean,
+    illumination: Int,
+    elongation: Double,
+    phaseName: String,
+    ageDays: Double,
+    moonSignFa: String,
+    moonSignEn: String,
+    moonSymbol: String,
+    momentMillis: Long,
+    isToday: Boolean
+) {
+    val transition = rememberInfiniteTransition(label = "moon")
+
+    val twinkle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "twinkle"
+    )
+
+    val glow by transition.animateFloat(
+        initialValue = 0.82f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow"
+    )
+
+    val drift by transition.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(9000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "drift"
+    )
+
+    val stars = remember {
+        val random = Random(20261210)
+        List(90) {
+            Triple(
+                random.nextFloat(),
+                random.nextFloat(),
+                0.5f + random.nextFloat() * 1.9f
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(310.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF05030E),
+                        Color(0xFF140F2E),
+                        Color(0xFF241A46)
+                    )
+                )
+            )
+            .border(1.dp, CosmicGold.copy(alpha = 0.25f), RoundedCornerShape(26.dp))
+            .testTag("moon_hero")
+    ) {
+        // آسمان پرستاره
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            stars.forEachIndexed { index, star ->
+                val phaseShift = (index % 7) / 7f
+                val pulse = 0.35f + 0.65f * abs(sin((twinkle + phaseShift) * Math.PI).toFloat())
+
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.10f + 0.55f * pulse),
+                    radius = star.third,
+                    center = Offset(star.first * size.width, star.second * size.height * 0.92f)
+                )
+            }
+
+            // چند ستاره درشت‌تر با هاله
+            for (i in 0 until 7) {
+                val x = ((i * 137) % 100) / 100f
+                val y = ((i * 61) % 100) / 100f
+                drawCircle(
+                    color = StarlightCyan.copy(alpha = 0.10f),
+                    radius = 7f,
+                    center = Offset(x * size.width, y * size.height * 0.75f)
                 )
             }
         }
 
-        item {
-            ScorpioBanner(
-                isFa = isFa,
-                isActive = snapshot.sky.isMoonInScorpio,
-                endMillis = snapshot.sky.scorpioEndMillis,
-                nextStartMillis = snapshot.sky.nextScorpioStartMillis,
-                nextEndMillis = snapshot.sky.nextScorpioEndMillis
+        // ماه
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(bottom = 46.dp)
+                .size(186.dp)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val radius = size.minDimension / 2f * 0.74f
+                val center = Offset(size.width / 2f, size.height / 2f + drift)
+
+                // هاله نرم
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFBFD4FF).copy(alpha = 0.26f * glow * (illumination / 100f).coerceAtLeast(0.18f)),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = radius * 2.25f
+                    ),
+                    radius = radius * 2.25f,
+                    center = center
+                )
+
+                // قرص تاریک ماه (زمین‌تاب)
+                drawCircle(
+                    color = Color(0xFF1A1830),
+                    radius = radius,
+                    center = center
+                )
+
+                drawCircle(
+                    color = Color(0xFF2B2A47).copy(alpha = 0.7f),
+                    radius = radius,
+                    center = center,
+                    style = Stroke(width = 1.2f)
+                )
+
+                // بخش روشن ماه با برش هندسی دقیق فاز
+                val litPath = buildMoonPath(center, radius, elongation)
+
+                clipPath(litPath) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFFDF3),
+                                Color(0xFFF3EEDC),
+                                Color(0xFFD9D2BE)
+                            ),
+                            center = Offset(center.x - radius * 0.28f, center.y - radius * 0.3f),
+                            radius = radius * 1.9f
+                        ),
+                        radius = radius,
+                        center = center
+                    )
+
+                    // دهانه‌های ماه
+                    val craters = listOf(
+                        Triple(-0.34f, -0.30f, 0.19f),
+                        Triple(0.22f, -0.42f, 0.11f),
+                        Triple(0.38f, 0.16f, 0.15f),
+                        Triple(-0.14f, 0.40f, 0.13f),
+                        Triple(-0.52f, 0.18f, 0.09f),
+                        Triple(0.06f, 0.02f, 0.08f),
+                        Triple(-0.06f, -0.58f, 0.07f),
+                        Triple(0.50f, -0.12f, 0.06f)
+                    )
+
+                    craters.forEach { (dx, dy, cr) ->
+                        val craterCenter = Offset(
+                            center.x + dx * radius,
+                            center.y + dy * radius
+                        )
+
+                        drawCircle(
+                            color = Color(0xFFBDB49C).copy(alpha = 0.55f),
+                            radius = radius * cr,
+                            center = craterCenter
+                        )
+
+                        drawCircle(
+                            color = Color(0xFFFFFBEE).copy(alpha = 0.35f),
+                            radius = radius * cr * 0.78f,
+                            center = Offset(
+                                craterCenter.x - radius * cr * 0.18f,
+                                craterCenter.y - radius * cr * 0.18f
+                            )
+                        )
+                    }
+
+                    // دریاهای تیره ماه
+                    drawCircle(
+                        color = Color(0xFFA9A08A).copy(alpha = 0.30f),
+                        radius = radius * 0.30f,
+                        center = Offset(center.x - radius * 0.26f, center.y - radius * 0.14f)
+                    )
+
+                    drawCircle(
+                        color = Color(0xFFA9A08A).copy(alpha = 0.22f),
+                        radius = radius * 0.22f,
+                        center = Offset(center.x + radius * 0.30f, center.y + radius * 0.34f)
+                    )
+                }
+
+                // حلقه درصد روشنایی
+                val ringRadius = radius * 1.34f
+
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.08f),
+                    radius = ringRadius,
+                    center = center,
+                    style = Stroke(width = 4f)
+                )
+
+                drawArc(
+                    color = CosmicGold.copy(alpha = 0.85f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * (illumination / 100f),
+                    useCenter = false,
+                    topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                    size = Size(ringRadius * 2, ringRadius * 2),
+                    style = Stroke(width = 4f)
+                )
+            }
+        }
+
+        // نوشته‌های روی کارت
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(18.dp)
+        ) {
+            Text(
+                text = if (isToday) {
+                    if (isFa) "آسمان امشب" else "Tonight's sky"
+                } else {
+                    if (isFa) "آسمان این تاریخ" else "Sky on this date"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 11.sp
+            )
+
+            Text(
+                text = formatDateOnly(momentMillis, isFa),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White.copy(alpha = 0.9f)
             )
         }
 
-        item {
-            MoonCard(
-                isFa = isFa,
-                moon = snapshot.sky.moon,
-                phaseSymbol = snapshot.sky.phase.symbol,
-                phaseName = if (isFa) snapshot.sky.phase.nameFa else snapshot.sky.phase.nameEn,
-                illumination = snapshot.sky.phase.illuminationPercent,
-                ageDays = snapshot.sky.phase.ageDays,
-                mansionNumber = snapshot.sky.mansionIndex + 1,
-                mansionName = if (isFa) snapshot.sky.mansionNameFa else snapshot.sky.mansionNameEn,
-                signEndMillis = snapshot.sky.moonSignEndMillis,
-                siderealSign = snapshot.sky.siderealMoonSymbol + " " +
-                    (if (isFa) snapshot.sky.siderealMoonSignFa else snapshot.sky.siderealMoonSignEn)
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = phaseName,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
             )
-        }
 
-        item {
-            PlanetsCard(isFa = isFa, planets = snapshot.sky.planets)
-        }
-
-        item {
-            RetrogradeCard(isFa = isFa, retrogrades = snapshot.sky.retrogrades)
-        }
-
-        item {
             Spacer(modifier = Modifier.height(4.dp))
 
+            Text(
+                text = if (isFa) {
+                    localNumber("${illumination}", true) + "٪ روشن  •  " +
+                        localNumber(String.format(Locale.US, "%.1f", ageDays), true) +
+                        " روز از ماه نو  •  " + moonSymbol + " " + moonSignFa
+                } else {
+                    "$illumination% lit  •  " +
+                        String.format(Locale.US, "%.1f", ageDays) +
+                        " days old  •  $moonSymbol $moonSignEn"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * ساخت شکل هندسی بخش روشن ماه.
+ * elongation صفر یعنی ماه نو، ۱۸۰ یعنی بدر.
+ */
+private fun buildMoonPath(center: Offset, radius: Float, elongation: Double): Path {
+    val angle = ((elongation % 360.0) + 360.0) % 360.0
+    val waxing = angle <= 180.0
+
+    // نسبت عرض بیضی پایانه: صفر یعنی نیم‌ماه کامل
+    val terminator = cos(Math.toRadians(angle)).toFloat()
+
+    val full = Path().apply {
+        addOval(
+            Rect(
+                center.x - radius,
+                center.y - radius,
+                center.x + radius,
+                center.y + radius
+            )
+        )
+    }
+
+    // نیمه روشن پایه
+    val half = Path().apply {
+        if (waxing) {
+            addRect(
+                Rect(center.x, center.y - radius, center.x + radius, center.y + radius)
+            )
+        } else {
+            addRect(
+                Rect(center.x - radius, center.y - radius, center.x, center.y + radius)
+            )
+        }
+    }
+
+    val baseHalf = Path().apply {
+        op(full, half, PathOperation.Intersect)
+    }
+
+    val ellipse = Path().apply {
+        addOval(
+            Rect(
+                center.x - radius * abs(terminator),
+                center.y - radius,
+                center.x + radius * abs(terminator),
+                center.y + radius
+            )
+        )
+    }
+
+    // اگر روشنایی کمتر از نیم است، بیضی از نیمه کم می‌شود؛ وگرنه اضافه می‌شود
+    val subtract = (waxing && angle < 90.0) || (!waxing && angle > 270.0)
+
+    return Path().apply {
+        if (subtract) {
+            op(baseHalf, ellipse, PathOperation.Difference)
+        } else {
+            op(baseHalf, ellipse, PathOperation.Union)
+        }
+    }
+}
+
+// ======================================================================
+//  ۲) وضعیت زنده به زبان ساده
+// ======================================================================
+
+@Composable
+private fun LiveStatusCard(
+    isFa: Boolean,
+    data: AstroCalendarData,
+    momentMillis: Long,
+    isToday: Boolean
+) {
+    val sky = data.sky
+
+    val headline: String
+    val body: String
+    val color: Color
+
+    if (sky.isMoonInScorpio) {
+        color = LowFrequencyNahsRed
+
+        headline = if (isFa) "الان قمر در عقرب هستیم ♏" else "Moon is in Scorpio now ♏"
+
+        body = if (isFa) {
+            val end = sky.scorpioEndMillis
+            if (end != null) {
+                "تا " + formatDateTime(end, true) + " ادامه دارد، یعنی " +
+                    humanGap(end - momentMillis, true) + " دیگر. " +
+                    "در این بازه سنت قدیم می‌گوید کار مهم تازه شروع نکن."
+            } else {
+                "در سنت قدیم این بازه برای شروع کار مهم مناسب دانسته نمی‌شود."
+            }
+        } else {
+            "Traditionally this is not a good window to start something important."
+        }
+    } else {
+        color = HighFrequencySadGreen
+
+        val nextPhase = nextEventOf(
+            data,
+            momentMillis,
+            setOf(
+                AstroEventType.NEW_MOON,
+                AstroEventType.FIRST_QUARTER,
+                AstroEventType.FULL_MOON,
+                AstroEventType.LAST_QUARTER
+            )
+        )
+
+        headline = if (isFa) {
+            "آسمان در وضعیت عادی است"
+        } else {
+            "The sky is in a normal state"
+        }
+
+        body = if (isFa) {
+            val parts = ArrayList<String>()
+
+            parts.add("ماه الان ${sky.phase.nameFa} است و ${localNumber(sky.phase.illuminationPercent.toString(), true)} درصد آن روشن است.")
+
+            if (nextPhase != null) {
+                parts.add(
+                    humanGap(nextPhase.millis - momentMillis, true) +
+                        " دیگر «${nextPhase.titleFa}» داریم."
+                )
+            }
+
+            val scorpio = sky.nextScorpioStartMillis
+            if (scorpio != null) {
+                parts.add(
+                    humanGap(scorpio - momentMillis, true) + " دیگر قمر در عقرب شروع می‌شود."
+                )
+            }
+
+            parts.joinToString(" ")
+        } else {
+            "The Moon is ${sky.phase.nameEn} and ${sky.phase.illuminationPercent}% lit."
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(color.copy(alpha = 0.16f), color.copy(alpha = 0.05f))
+                )
+            )
+            .border(1.2.dp, color.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+            .padding(16.dp)
+            .testTag("live_status_card")
+    ) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.CalendarMonth,
+                    imageVector = if (sky.isMoonInScorpio) Icons.Default.Warning else Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = CosmicGold,
+                    tint = color,
+                    modifier = Modifier.size(22.dp)
+                )
+
+                Spacer(modifier = Modifier.width(9.dp))
+
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = color
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = 21.sp
+            )
+
+            if (!isToday) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = if (isFa) {
+                        "این وضعیت مربوط به تاریخ انتخابی توست، نه امروز."
+                    } else {
+                        "This refers to your selected date, not today."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = CosmicGold
+                )
+            }
+        }
+    }
+}
+
+// ======================================================================
+//  ۳) شمارش معکوس
+// ======================================================================
+
+@Composable
+private fun CountdownStrip(
+    isFa: Boolean,
+    data: AstroCalendarData,
+    momentMillis: Long
+) {
+    val items = ArrayList<Triple<String, String, Color>>()
+
+    val newMoon = nextEventOf(data, momentMillis, setOf(AstroEventType.NEW_MOON))
+    val fullMoon = nextEventOf(data, momentMillis, setOf(AstroEventType.FULL_MOON))
+    val scorpio = data.sky.nextScorpioStartMillis
+    val signChange = data.sky.moonSignEndMillis
+
+    newMoon?.let {
+        items.add(
+            Triple(
+                if (isFa) "🌑  ماه نو" else "🌑  New Moon",
+                humanGap(it.millis - momentMillis, isFa),
+                CosmicPurple
+            )
+        )
+    }
+
+    fullMoon?.let {
+        items.add(
+            Triple(
+                if (isFa) "🌕  ماه کامل" else "🌕  Full Moon",
+                humanGap(it.millis - momentMillis, isFa),
+                CosmicGold
+            )
+        )
+    }
+
+    if (scorpio != null) {
+        items.add(
+            Triple(
+                if (isFa) "♏  قمر در عقرب" else "♏  Moon in Scorpio",
+                humanGap(scorpio - momentMillis, isFa),
+                LowFrequencyNahsRed
+            )
+        )
+    } else if (data.sky.scorpioEndMillis != null) {
+        items.add(
+            Triple(
+                if (isFa) "♏  پایان قمر در عقرب" else "♏  Scorpio ends",
+                humanGap(data.sky.scorpioEndMillis!! - momentMillis, isFa),
+                HighFrequencySadGreen
+            )
+        )
+    }
+
+    if (signChange != null) {
+        items.add(
+            Triple(
+                if (isFa) "☽  تغییر برج ماه" else "☽  Moon changes sign",
+                humanGap(signChange - momentMillis, isFa),
+                StarlightCyan
+            )
+        )
+    }
+
+    if (items.isEmpty()) return
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("countdown_strip"),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = if (isFa) "شمارش معکوس" else "Countdown",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            items.forEachIndexed { index, item ->
+                if (index > 0) Spacer(modifier = Modifier.height(9.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.first,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(item.third.copy(alpha = 0.16f))
+                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = item.second,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = item.third,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ======================================================================
+//  ۴) برو به تاریخ
+// ======================================================================
+
+@Composable
+private fun DateJumpCard(
+    isFa: Boolean,
+    isOpen: Boolean,
+    isToday: Boolean,
+    momentMillis: Long,
+    onToggle: () -> Unit,
+    onPick: (Long) -> Unit,
+    onReset: () -> Unit
+) {
+    val calendar = remember(momentMillis) {
+        Calendar.getInstance().apply { timeInMillis = momentMillis }
+    }
+
+    val gy = calendar.get(Calendar.YEAR)
+    val gm = calendar.get(Calendar.MONTH) + 1
+    val gd = calendar.get(Calendar.DAY_OF_MONTH)
+    val jalali = remember(momentMillis) { AstroJalali.toJalali(gy, gm, gd) }
+
+    var isJalaliMode by rememberSaveable { mutableStateOf(isFa) }
+    var yearText by remember(momentMillis, isJalaliMode) {
+        mutableStateOf(if (isJalaliMode) jalali.first.toString() else gy.toString())
+    }
+    var monthText by remember(momentMillis, isJalaliMode) {
+        mutableStateOf(if (isJalaliMode) jalali.second.toString() else gm.toString())
+    }
+    var dayText by remember(momentMillis, isJalaliMode) {
+        mutableStateOf(if (isJalaliMode) jalali.third.toString() else gd.toString())
+    }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("date_jump_card"),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = CardDefaults.outlinedCardBorder()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggle() },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Today,
+                        contentDescription = null,
+                        tint = CosmicGold,
+                        modifier = Modifier.size(20.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Text(
+                        text = if (isFa) "رفتن به یک تاریخ دلخواه" else "Jump to a date",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = CosmicGold
+                    )
+                }
+
+                Icon(
+                    imageVector = if (isOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            if (!isToday) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isFa) {
+                            "در حال دیدن: " + formatDateOnly(momentMillis, true)
+                        } else {
+                            "Viewing: " + formatDateOnly(momentMillis, false)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StarlightCyan,
+                        fontSize = 11.sp
+                    )
+
+                    OutlinedButton(
+                        onClick = onReset,
+                        modifier = Modifier.testTag("back_to_today")
+                    ) {
+                        Text(
+                            text = if (isFa) "برگشت به امروز" else "Back to today",
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+
+            if (isOpen) {
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { isJalaliMode = true },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (isJalaliMode) CosmicGold.copy(alpha = 0.18f) else Color.Transparent
+                        )
+                    ) {
+                        Text(
+                            text = if (isFa) "شمسی" else "Jalali",
+                            fontSize = 12.sp,
+                            fontWeight = if (isJalaliMode) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    OutlinedButton(
+                        onClick = { isJalaliMode = false },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (!isJalaliMode) CosmicGold.copy(alpha = 0.18f) else Color.Transparent
+                        )
+                    ) {
+                        Text(
+                            text = if (isFa) "میلادی" else "Gregorian",
+                            fontSize = 12.sp,
+                            fontWeight = if (!isJalaliMode) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = yearText,
+                        onValueChange = { yearText = it },
+                        label = { Text(if (isFa) "سال" else "Year", fontSize = 11.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1.3f)
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    OutlinedTextField(
+                        value = monthText,
+                        onValueChange = { monthText = it },
+                        label = { Text(if (isFa) "ماه" else "Month", fontSize = 11.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    OutlinedTextField(
+                        value = dayText,
+                        onValueChange = { dayText = it },
+                        label = { Text(if (isFa) "روز" else "Day", fontSize = 11.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                errorMessage?.let {
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LowFrequencyNahsRed,
+                        fontSize = 11.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Button(
+                    onClick = {
+                        val y = normalizeDigits(yearText).toIntOrNull()
+                        val m = normalizeDigits(monthText).toIntOrNull()
+                        val d = normalizeDigits(dayText).toIntOrNull()
+
+                        if (y == null || m == null || d == null) {
+                            errorMessage = if (isFa) "عددها را کامل وارد کن" else "Please fill all fields"
+                            return@Button
+                        }
+
+                        val target: Triple<Int, Int, Int>? = if (isJalaliMode) {
+                            if (AstroJalali.isValidJalali(y, m, d)) {
+                                AstroJalali.toGregorian(y, m, d)
+                            } else {
+                                null
+                            }
+                        } else {
+                            if (y in 1900..2100 && m in 1..12 && d in 1..31) {
+                                Triple(y, m, d)
+                            } else {
+                                null
+                            }
+                        }
+
+                        if (target == null) {
+                            errorMessage = if (isFa) "این تاریخ معتبر نیست" else "Invalid date"
+                            return@Button
+                        }
+
+                        val picked = Calendar.getInstance()
+                        picked.set(target.first, target.second - 1, target.third, 12, 0, 0)
+                        picked.set(Calendar.MILLISECOND, 0)
+
+                        errorMessage = null
+                        onPick(picked.timeInMillis)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("go_to_date_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CosmicGold,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    Text(
+                        text = if (isFa) "برو به این تاریخ" else "Go to this date",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = if (isFa) {
+                        "ساعت ۱۲ ظهر همان روز حساب می‌شود. بازه مجاز شمسی ۱۲۰۰ تا ۱۵۰۰ و میلادی ۱۹۰۰ تا ۲۱۰۰ است."
+                    } else {
+                        "Noon of that day is used. Jalali 1200-1500, Gregorian 1900-2100."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+// ======================================================================
+//  ۵) انرژی روز
+// ======================================================================
+
+@Composable
+private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
+    val calendar = remember(momentMillis) {
+        Calendar.getInstance().apply { timeInMillis = momentMillis }
+    }
+
+    val info = remember(momentMillis, isFa) {
+        TiamnesisCalendar.getInfoForGregorian(
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH) + 1,
+            calendar.get(Calendar.DAY_OF_MONTH),
+            isFa
+        )
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("day_energy_card"),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = CosmicPurple.copy(alpha = 0.08f)
+        ),
+        border = CardDefaults.outlinedCardBorder()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = CosmicPurple,
                     modifier = Modifier.size(20.dp)
                 )
 
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = if (isFa) "رویدادهای نجومی ۳۰ روز آینده" else "Astro Events, Next 30 Days",
+                    text = if (isFa) "انرژی این روز" else "Energy of this day",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = CosmicGold
+                    color = CosmicPurple
                 )
             }
-        }
 
-        items(snapshot.events) { event ->
-            EventRow(event = event, isFa = isFa)
-        }
+            Spacer(modifier = Modifier.height(10.dp))
 
-        item {
-            SourceNote(isFa = isFa, isOnline = snapshot.isOnline)
-        }
+            InfoLine(
+                label = if (isFa) "روز هفته" else "Weekday",
+                value = info.dayOfWeekName,
+                color = MaterialTheme.colorScheme.onSurface
+            )
 
-        item {
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+
+            InfoLine(
+                label = if (isFa) "خدایان روز" else "Gods of the day",
+                value = info.dailyEntity,
+                color = CosmicGold
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            InfoLine(
+                label = if (isFa) "ماه شمسی" else "Solar month",
+                value = info.monthName,
+                color = StarlightCyan
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            InfoLine(
+                label = if (isFa) "خدای ماه" else "God of the month",
+                value = info.monthlyEntity.god + "  (" + info.monthlyEntity.planet + ")",
+                color = ElementFire
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            InfoLine(
+                label = if (isFa) "انرژی ماه" else "Monthly energy",
+                value = info.monthlyEntity.energy,
+                color = HighFrequencySadGreen
+            )
         }
     }
 }
 
 // ======================================================================
-//  کارت‌ها
+//  ۶) رویدادها
 // ======================================================================
 
 @Composable
-private fun HeaderCard(isFa: Boolean, nowMillis: Long) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+private fun DayHeader(isFa: Boolean, dayMillis: Long, baseMillis: Long) {
+    val dayGap = ((startOfDay(dayMillis) - startOfDay(baseMillis)) / DAY_MS).toInt()
+
+    val label = when {
+        dayGap <= 0 -> if (isFa) "همین امروز" else "Today"
+        dayGap == 1 -> if (isFa) "فردا" else "Tomorrow"
+        else -> if (isFa) {
+            localNumber(dayGap.toString(), true) + " روز دیگر"
+        } else {
+            "In $dayGap days"
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .clip(RoundedCornerShape(8.dp))
+                .background(CosmicGold.copy(alpha = 0.16f))
+                .padding(horizontal = 9.dp, vertical = 4.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Public,
-                contentDescription = null,
-                tint = CosmicGold,
-                modifier = Modifier.size(28.dp)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = CosmicGold,
+                fontSize = 10.sp
             )
+        }
 
-            Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(9.dp))
 
-            Column {
+        Text(
+            text = formatDateOnly(dayMillis, isFa),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun EventCard(event: AstroEvent, isFa: Boolean) {
+    val color = when (event.type) {
+        AstroEventType.MOON_SCORPIO_START -> LowFrequencyNahsRed
+        AstroEventType.MOON_SCORPIO_END -> HighFrequencySadGreen
+        AstroEventType.FULL_MOON -> CosmicGold
+        AstroEventType.NEW_MOON -> CosmicPurple
+        AstroEventType.FIRST_QUARTER,
+        AstroEventType.LAST_QUARTER -> StarlightCyan
+        AstroEventType.RETRO_START -> NeutralMotaadelAmber
+        AstroEventType.RETRO_END -> HighFrequencySadGreen
+        AstroEventType.PLANET_SIGN -> ElementFire
+        AstroEventType.MOON_SIGN -> MaterialTheme.colorScheme.primary
+    }
+
+    val isBig = event.type == AstroEventType.FULL_MOON ||
+        event.type == AstroEventType.NEW_MOON ||
+        event.type == AstroEventType.MOON_SCORPIO_START
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (isBig) {
+                    Brush.horizontalGradient(
+                        listOf(color.copy(alpha = 0.16f), color.copy(alpha = 0.04f))
+                    )
+                } else {
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.surface
+                        )
+                    )
+                }
+            )
+            .border(
+                if (isBig) 1.2.dp else 1.dp,
+                color.copy(alpha = if (isBig) 0.5f else 0.22f),
+                RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 13.dp, vertical = 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                modifier = Modifier
+                    .size(if (isBig) 48.dp else 42.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.16f))
+                    .border(1.dp, color.copy(alpha = 0.45f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = event.symbol, fontSize = if (isBig) 22.sp else 18.sp)
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isFa) "تقویم نجومی و دوره کواکب" else "Astronomical Calendar",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    text = if (isFa) event.titleFa else event.titleEn,
+                    style = if (isBig) {
+                        MaterialTheme.typography.titleSmall
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
+                    fontWeight = FontWeight.Bold,
+                    color = color
                 )
 
+                Spacer(modifier = Modifier.height(3.dp))
+
                 Text(
-                    text = (if (isFa) "محاسبه‌شده برای " else "Computed for ") +
-                        formatDateTime(nowMillis, isFa),
+                    text = if (isFa) event.detailFa else event.detailEn,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = (if (isFa) "ساعت " else "at ") +
+                        formatTimeOnly(event.millis, isFa) +
+                        if (event.isApproximate) {
+                            if (isFa) "  (تقریبی)" else "  (approx.)"
+                        } else {
+                            ""
+                        },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CosmicGold
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyEventsCard(isFa: Boolean) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .padding(18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (isFa) {
+                "در ۳۰ روز آینده رویداد مهمی ثبت نشد."
+            } else {
+                "No notable events in the next 30 days."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+// ======================================================================
+//  ۷) بخش فنی
+// ======================================================================
+
+@Composable
+private fun ScienceToggle(isFa: Boolean, isOpen: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .clickable { onToggle() }
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("science_toggle"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.Science,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(19.dp)
+            )
+
+            Spacer(modifier = Modifier.width(9.dp))
+
+            Text(
+                text = if (isFa) "جزئیات فنی و علمی" else "Technical details",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        Icon(
+            imageVector = if (isOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 
@@ -374,124 +1571,14 @@ private fun DataSourceCard(
 }
 
 @Composable
-private fun WarningBanner(text: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(NeutralMotaadelAmber.copy(alpha = 0.12f))
-            .border(1.dp, NeutralMotaadelAmber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-            .padding(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = NeutralMotaadelAmber,
-                modifier = Modifier.size(18.dp)
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScorpioBanner(
-    isFa: Boolean,
-    isActive: Boolean,
-    endMillis: Long?,
-    nextStartMillis: Long?,
-    nextEndMillis: Long?
-) {
-    val color = if (isActive) LowFrequencyNahsRed else HighFrequencySadGreen
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(color.copy(alpha = 0.12f))
-            .border(1.5.dp, color, RoundedCornerShape(14.dp))
-            .padding(14.dp)
-            .testTag("scorpio_banner")
-    ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = if (isActive) Icons.Default.Warning else Icons.Default.Info,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(20.dp)
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = if (isActive) {
-                        if (isFa) "هم‌اکنون قمر در عقرب است ♏" else "Moon is in Scorpio now ♏"
-                    } else {
-                        if (isFa) "قمر در عقرب نیستیم" else "Moon is not in Scorpio"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = color
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            val body = if (isActive) {
-                if (endMillis != null) {
-                    if (isFa) "پایان این دوره: ${formatDateTime(endMillis, true)}"
-                    else "Ends at ${formatDateTime(endMillis, false)}"
-                } else {
-                    if (isFa) "زمان پایان در بازه محاسبه یافت نشد." else "End time not found in range."
-                }
-            } else {
-                if (nextStartMillis != null) {
-                    val start = formatDateTime(nextStartMillis, isFa)
-                    val end = nextEndMillis?.let { formatDateTime(it, isFa) }
-
-                    if (isFa) {
-                        if (end != null) "دوره بعدی: از $start تا $end"
-                        else "دوره بعدی از $start آغاز می‌شود."
-                    } else {
-                        if (end != null) "Next period: $start to $end"
-                        else "Next period starts at $start"
-                    }
-                } else {
-                    if (isFa) "در ۳۰ روز آینده دوره‌ای یافت نشد." else "No period found in the next 30 days."
-                }
-            }
-
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun MoonCard(
+private fun MoonDetailCard(
     isFa: Boolean,
     moon: PlanetPosition,
-    phaseSymbol: String,
-    phaseName: String,
-    illumination: Int,
-    ageDays: Double,
+    siderealSign: String,
     mansionNumber: Int,
     mansionName: String,
-    signEndMillis: Long?,
-    siderealSign: String
+    ageDays: Double,
+    signEndMillis: Long?
 ) {
     Card(
         modifier = Modifier
@@ -502,44 +1589,14 @@ private fun MoonCard(
         border = CardDefaults.outlinedCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(StarlightCyan.copy(alpha = 0.14f))
-                        .border(1.dp, StarlightCyan.copy(alpha = 0.4f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = phaseSymbol, fontSize = 28.sp)
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column {
-                    Text(
-                        text = phaseName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = StarlightCyan
-                    )
-
-                    Text(
-                        text = if (isFa) {
-                            "روشنایی ${localNumber(illumination.toString(), true)} درصد"
-                        } else {
-                            "Illumination $illumination percent"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Divider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+            Text(
+                text = if (isFa) "جزئیات ماه" else "Moon details",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = StarlightCyan
             )
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             InfoLine(
                 label = if (isFa) "برج ماه (متحرک)" else "Moon sign (tropical)",
@@ -607,11 +1664,14 @@ private fun InfoLine(label: String, value: String, color: Color) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        Spacer(modifier = Modifier.width(10.dp))
+
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = color
+            color = color,
+            textAlign = TextAlign.End
         )
     }
 }
@@ -628,7 +1688,7 @@ private fun PlanetsCard(isFa: Boolean, planets: List<PlanetPosition>) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = if (isFa) "موقعیت امروز کواکب" else "Planetary Positions Today",
+                text = if (isFa) "موقعیت کواکب در این لحظه" else "Planetary positions",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = CosmicGold
@@ -701,29 +1761,18 @@ private fun RetrogradeCard(isFa: Boolean, retrogrades: List<PlanetPosition>) {
             .padding(14.dp)
     ) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.NightsStay,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(18.dp)
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = if (isFa) "سیارات رجعی امروز ℞" else "Retrograde Planets Today ℞",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = color
-                )
-            }
+            Text(
+                text = if (isFa) "سیارات رجعی ℞" else "Retrograde planets ℞",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = if (retrogrades.isEmpty()) {
-                    if (isFa) "امروز هیچ سیاره‌ای رجعی نیست." else "No planet is retrograde today."
+                    if (isFa) "هیچ سیاره‌ای رجعی نیست." else "No planet is retrograde."
                 } else {
                     retrogrades.joinToString(if (isFa) "، " else ", ") { planet ->
                         (if (isFa) planet.nameFa else planet.nameEn) + " (" + planet.zodiacSymbol + ")"
@@ -732,78 +1781,15 @@ private fun RetrogradeCard(isFa: Boolean, retrogrades: List<PlanetPosition>) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-        }
-    }
-}
 
-@Composable
-private fun EventRow(event: AstroEvent, isFa: Boolean) {
-    val color = when (event.type) {
-        AstroEventType.MOON_SCORPIO_START -> LowFrequencyNahsRed
-        AstroEventType.MOON_SCORPIO_END -> HighFrequencySadGreen
-        AstroEventType.FULL_MOON -> CosmicGold
-        AstroEventType.NEW_MOON -> CosmicPurple
-        AstroEventType.FIRST_QUARTER,
-        AstroEventType.LAST_QUARTER -> StarlightCyan
-        AstroEventType.RETRO_START -> NeutralMotaadelAmber
-        AstroEventType.RETRO_END -> HighFrequencySadGreen
-        AstroEventType.PLANET_SIGN -> ElementFire
-        AstroEventType.MOON_SIGN -> MaterialTheme.colorScheme.primary
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.14f))
-                    .border(1.dp, color.copy(alpha = 0.4f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = event.symbol, fontSize = 19.sp)
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isFa) event.titleFa else event.titleEn,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = color
-                )
+            if (isFa) {
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = if (isFa) event.detailFa else event.detailEn,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(3.dp))
-
-                Text(
-                    text = formatDateTime(event.millis, isFa) +
-                        if (event.isApproximate) {
-                            if (isFa) "  (تقریبی)" else "  (approx.)"
-                        } else {
-                            ""
-                        },
+                    text = "رجعی یعنی آن سیاره از روی زمین به‌نظر عقب‌گرد می‌کند. در واقع عقب نمی‌رود، فقط از دید ما این‌طور دیده می‌شود.",
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CosmicGold
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -823,20 +1809,17 @@ private fun SourceNote(isFa: Boolean, isOnline: Boolean) {
             text = if (isOnline) {
                 if (isFa) {
                     "موقعیت اجرام از NASA JPL Horizons (افمریس DE441) و لحظه فازهای ماه از USNO گرفته شده است. " +
-                        "برج‌ها بر مبنای منطقةالبروج متحرک (Tropical) و برج صورت فلکی با آیانامشای لاهیری است. " +
-                        "منازل قمر از ابتدای برج حمل تقسیم شده‌اند. ساعت‌ها بر اساس منطقه زمانی همین گوشی هستند."
+                        "برج‌ها بر مبنای منطقةالبروج متحرک و برج صورت فلکی با آیانامشای لاهیری است. " +
+                        "ساعت‌ها بر اساس منطقه زمانی همین گوشی هستند."
                 } else {
                     "Positions from NASA JPL Horizons (DE441) and lunar phase times from USNO. " +
-                        "Signs use the tropical zodiac; the sidereal sign uses the Lahiri ayanamsa. " +
-                        "Mansions are divided from 0 Aries. Times use this phone's time zone."
+                        "Times use this phone's time zone."
                 }
             } else {
                 if (isFa) {
-                    "این نتایج با موتور داخلی برنامه محاسبه شده‌اند. برای دقت بیشتر، کلید «داده آنلاین دقیق» را روشن کنید و اینترنت را وصل نمایید. " +
-                        "برج‌ها بر مبنای منطقةالبروج متحرک و ساعت‌ها بر اساس منطقه زمانی همین گوشی هستند."
+                    "این نتایج با موتور داخلی برنامه محاسبه شده‌اند. برای دقت بیشتر کلید داده آنلاین را روشن کن و اینترنت را وصل نما."
                 } else {
-                    "Computed by the internal engine. For higher precision turn on the online switch and connect to the internet. " +
-                        "Signs use the tropical zodiac and times use this phone's time zone."
+                    "Computed by the internal engine. Turn the online switch on for higher precision."
                 }
             },
             style = MaterialTheme.typography.bodySmall,
@@ -846,9 +1829,167 @@ private fun SourceNote(isFa: Boolean, isOnline: Boolean) {
     }
 }
 
+@Composable
+private fun WarningBanner(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(NeutralMotaadelAmber.copy(alpha = 0.12f))
+            .border(1.dp, NeutralMotaadelAmber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                tint = NeutralMotaadelAmber,
+                modifier = Modifier.size(18.dp)
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    Row(
+        modifier = Modifier.padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = CosmicGold,
+            modifier = Modifier.size(20.dp)
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = CosmicGold
+        )
+    }
+}
+
+@Composable
+private fun LoadingView(
+    modifier: Modifier,
+    isFa: Boolean,
+    useOnline: Boolean,
+    errorText: String?
+) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (errorText == null) {
+                CircularProgressIndicator(color = CosmicGold)
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(
+                    text = if (useOnline) {
+                        if (isFa) "در حال گرفتن موقعیت دقیق ماه و سیارات..." else "Fetching precise data..."
+                    } else {
+                        if (isFa) "در حال محاسبه آسمان..." else "Calculating the sky..."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                )
+            } else {
+                Text(
+                    text = errorText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LowFrequencyNahsRed,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                )
+            }
+        }
+    }
+}
+
 // ======================================================================
-//  ابزار تاریخ و ارقام
+//  ابزارها
 // ======================================================================
+
+private fun nextEventOf(
+    data: AstroCalendarData,
+    fromMillis: Long,
+    types: Set<AstroEventType>
+): AstroEvent? {
+    return data.events.firstOrNull { it.millis > fromMillis && it.type in types }
+}
+
+private fun startOfDay(millis: Long): Long {
+    val calendar = Calendar.getInstance()
+    calendar.timeInMillis = millis
+    calendar.set(Calendar.HOUR_OF_DAY, 0)
+    calendar.set(Calendar.MINUTE, 0)
+    calendar.set(Calendar.SECOND, 0)
+    calendar.set(Calendar.MILLISECOND, 0)
+    return calendar.timeInMillis
+}
+
+private fun dayKeyOf(millis: Long): Long = startOfDay(millis)
+
+/** فاصله زمانی به زبان آدمیزاد */
+private fun humanGap(deltaMillis: Long, isFa: Boolean): String {
+    val delta = abs(deltaMillis)
+    val hours = (delta / 3_600_000L).toInt()
+    val days = hours / 24
+    val restHours = hours % 24
+
+    if (!isFa) {
+        return when {
+            hours < 1 -> "in minutes"
+            days == 0 -> "$hours h"
+            days == 1 && restHours == 0 -> "1 day"
+            days < 1 -> "$hours h"
+            restHours == 0 -> "$days days"
+            else -> "$days d $restHours h"
+        }
+    }
+
+    return when {
+        hours < 1 -> "کمتر از یک ساعت"
+        days == 0 -> localNumber(hours.toString(), true) + " ساعت"
+        days == 1 && restHours == 0 -> "۱ روز"
+        restHours == 0 -> localNumber(days.toString(), true) + " روز"
+        else -> localNumber(days.toString(), true) + " روز و " +
+            localNumber(restHours.toString(), true) + " ساعت"
+    }
+}
+
+private fun normalizeDigits(input: String): String {
+    val builder = StringBuilder()
+    for (character in input) {
+        when (character) {
+            in '\u06F0'..'\u06F9' -> builder.append('0' + (character - '\u06F0'))
+            in '\u0660'..'\u0669' -> builder.append('0' + (character - '\u0660'))
+            else -> builder.append(character)
+        }
+    }
+    return builder.toString().trim()
+}
 
 private fun localNumber(input: String, isFa: Boolean): String {
     if (!isFa) return input
@@ -868,37 +2009,67 @@ private fun twoDigits(value: Int): String {
     return String.format(Locale.US, "%02d", value)
 }
 
-private fun formatDateTime(millis: Long, isFa: Boolean): String {
-    val calendar = Calendar.getInstance()
-    calendar.timeInMillis = millis
-
-    val gy = calendar.get(Calendar.YEAR)
-    val gm = calendar.get(Calendar.MONTH) + 1
-    val gd = calendar.get(Calendar.DAY_OF_MONTH)
-    val hour = calendar.get(Calendar.HOUR_OF_DAY)
-    val minute = calendar.get(Calendar.MINUTE)
-
-    val time = twoDigits(hour) + ":" + twoDigits(minute)
-
-    return if (isFa) {
-        val jalali = AstroJalali.toJalali(gy, gm, gd)
-        val monthName = AstroJalali.MONTHS_FA[(jalali.second - 1).coerceIn(0, 11)]
-        val weekday = persianWeekday(calendar.get(Calendar.DAY_OF_WEEK))
-
-        localNumber("$weekday ${jalali.third} $monthName ${jalali.first} ساعت $time", true)
-    } else {
-        "$gy/${twoDigits(gm)}/${twoDigits(gd)} at $time"
-    }
-}
-
 private fun persianWeekday(dayOfWeek: Int): String {
     return when (dayOfWeek) {
-        Calendar.SATURDAY -> "شنبه"
+        Calendar        Calendar.SATURDAY -> "شنبه"
         Calendar.SUNDAY -> "یکشنبه"
         Calendar.MONDAY -> "دوشنبه"
         Calendar.TUESDAY -> "سه‌شنبه"
         Calendar.WEDNESDAY -> "چهارشنبه"
         Calendar.THURSDAY -> "پنجشنبه"
         else -> "جمعه"
+    }
+}
+
+private fun formatDateOnly(millis: Long, isFa: Boolean): String {
+    val calendar = Calendar.getInstance()
+    calendar.timeInMillis = millis
+
+    val gy = calendar.get(Calendar.YEAR)
+    val gm = calendar.get(Calendar.MONTH) + 1
+    val gd = calendar.get(Calendar.DAY_OF_MONTH)
+
+    return if (isFa) {
+        val jalali = AstroJalali.toJalali(gy, gm, gd)
+        val monthName = AstroJalali.MONTHS_FA[
+            (jalali.second - 1).coerceIn(0, 11)
+        ]
+        val weekday = persianWeekday(calendar.get(Calendar.DAY_OF_WEEK))
+
+        localNumber(
+            "$weekday ${jalali.third} $monthName ${jalali.first}",
+            true
+        )
+    } else {
+        String.format(
+            Locale.US,
+            "%04d/%02d/%02d",
+            gy,
+            gm,
+            gd
+        )
+    }
+}
+
+private fun formatTimeOnly(millis: Long, isFa: Boolean): String {
+    val calendar = Calendar.getInstance()
+    calendar.timeInMillis = millis
+
+    val time = twoDigits(calendar.get(Calendar.HOUR_OF_DAY)) +
+        ":" +
+        twoDigits(calendar.get(Calendar.MINUTE))
+
+    return localNumber(time, isFa)
+}
+
+private fun formatDateTime(millis: Long, isFa: Boolean): String {
+    return if (isFa) {
+        formatDateOnly(millis, true) +
+            " ساعت " +
+            formatTimeOnly(millis, true)
+    } else {
+        formatDateOnly(millis, false) +
+            " at " +
+            formatTimeOnly(millis, false)
     }
 }
