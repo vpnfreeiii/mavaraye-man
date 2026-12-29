@@ -7,29 +7,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.LetterBreakdown
-import com.example.ui.theme.CosmicGold
-import com.example.ui.theme.CosmicPurple
-import com.example.ui.theme.HighFrequencySadGreen
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -38,69 +39,92 @@ fun LetterBreakdownCard(
     isPersian: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-        ),
-        border = CardDefaults.outlinedCardBorder()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp)
+    AnimatedEntrance(modifier = modifier) {
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (isPersian) "تفکیک حروف و اوزان ابجد" else "Letter Calculation Breakdown",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+                SectionHeader(
+                    title = if (isPersian) {
+                        "تفکیک حروف و اوزان ابجد"
+                    } else {
+                        "Letter Calculation Breakdown"
+                    },
+                    icon = Icons.Default.GridView,
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = if (isPersian) "${breakdowns.size} حرف" else "${breakdowns.size} Letters",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (isPersian) {
+                            "${breakdowns.size} حرف"
+                        } else {
+                            "${breakdowns.size} Letters"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                for (item in breakdowns) {
-                    SingleLetterTile(item = item, isPersian = isPersian)
+                breakdowns.forEachIndexed { index, item ->
+                    AnimatedEntrance(delayMillis = (index * 35).coerceAtMost(420)) {
+                        SingleLetterTile(item = item, isPersian = isPersian)
+                    }
                 }
             }
 
-            // Note on special 0 rule
+            // یادداشت قانون صفر برای حروف ویژه
             val hasZeroLetters = breakdowns.any { it.isZeroSpecialLetter }
             if (hasZeroLetters) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Box(
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CosmicGold.copy(alpha = 0.12f))
-                        .border(1.dp, CosmicGold.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (isPersian)
-                            "★ حروف گ، چ، پ، ژ طبق قواعد اصیل علوم غریبه دارای ارزش عددی صفر (۰) محاسبه شده‌اند."
+                            "حروف گ، چ، پ، ژ طبق قواعد اصیل علوم غریبه دارای ارزش عددی صفر (۰) محاسبه شده‌اند."
                         else
-                            "★ Special letters (G, Ch, P, Zh) are strictly calculated as ZERO (0) per esoteric rules.",
+                            "Special letters (G, Ch, P, Zh) are strictly calculated as ZERO (0) per esoteric rules.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = CosmicGold,
-                        fontSize = 11.sp
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
                     )
                 }
             }
@@ -113,37 +137,44 @@ private fun SingleLetterTile(
     item: LetterBreakdown,
     isPersian: Boolean
 ) {
-    val borderColor = when {
-        item.isZeroSpecialLetter -> CosmicGold
-        item.isTashdid -> CosmicPurple
-        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-    }
-
-    val tileBg = if (item.isZeroSpecialLetter) {
-        CosmicGold.copy(alpha = 0.1f)
-    } else {
-        MaterialTheme.colorScheme.surface
+    val accent = when {
+        item.isZeroSpecialLetter -> MaterialTheme.colorScheme.primary
+        item.isTashdid -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
     }
 
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(tileBg)
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        if (item.isZeroSpecialLetter) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                        },
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    )
+                )
+            )
+            .border(1.dp, accent, RoundedCornerShape(14.dp))
+            .padding(horizontal = 11.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Main Character Glyph
         Text(
             text = item.character.toString(),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = if (item.isZeroSpecialLetter) CosmicGold else MaterialTheme.colorScheme.onSurface
+            color = if (item.isZeroSpecialLetter) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
         )
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        // Kabir Value
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = if (isPersian) "کبیر: " else "K: ",
@@ -155,12 +186,11 @@ private fun SingleLetterTile(
                 text = item.valueKabir.toString(),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (item.isZeroSpecialLetter) CosmicGold else MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 11.sp
             )
         }
 
-        // Saghir Value
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = if (isPersian) "صغیر: " else "S: ",
@@ -177,12 +207,11 @@ private fun SingleLetterTile(
             )
         }
 
-        // Special Badge
         if (item.isZeroSpecialLetter) {
             Text(
                 text = "۰ (صفر)",
                 style = MaterialTheme.typography.labelSmall,
-                color = CosmicGold,
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -190,7 +219,7 @@ private fun SingleLetterTile(
             Text(
                 text = if (isPersian) "تشدید" else "Tashdid",
                 style = MaterialTheme.typography.labelSmall,
-                color = CosmicPurple,
+                color = MaterialTheme.colorScheme.secondary,
                 fontSize = 8.sp
             )
         }
