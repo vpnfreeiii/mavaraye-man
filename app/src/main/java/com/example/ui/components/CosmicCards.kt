@@ -69,9 +69,9 @@ fun GlassCard(
     val glassBrush = Brush.linearGradient(
         colors = if (dark) {
             listOf(
-                Color.White.copy(alpha = 0.09f),
-                Color.White.copy(alpha = 0.04f),
-                palette.secondary.copy(alpha = 0.10f)
+                Color.White.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.08f),
+                palette.secondary.copy(alpha = 0.12f)
             )
         } else {
             listOf(
@@ -91,12 +91,18 @@ fun GlassCard(
     val pressed by interactionSource.collectIsPressedAsState()
 
     var cardModifier = modifier
-        .pressScale(pressed = pressed && onClick != null, pressedScale = 0.975f)
+        .then(
+            if (onClick != null) {
+                Modifier.pressScale(pressed = pressed, pressedScale = 0.975f)
+            } else {
+                Modifier
+            }
+        )
         .shadow(
-            elevation = if (dark) 10.dp else 6.dp,
+            elevation = if (dark) 4.dp else 3.dp,
             shape = CardShape,
-            ambientColor = palette.secondary.copy(alpha = 0.35f),
-            spotColor = palette.secondary.copy(alpha = 0.35f)
+            ambientColor = palette.secondary.copy(alpha = 0.20f),
+            spotColor = palette.secondary.copy(alpha = 0.20f)
         )
         .clip(CardShape)
         .background(glassBrush)

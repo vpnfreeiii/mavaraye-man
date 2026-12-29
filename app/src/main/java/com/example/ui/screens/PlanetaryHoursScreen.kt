@@ -63,7 +63,6 @@ import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
 import com.example.ui.components.ShimmerSweep
-import com.example.ui.components.staggerOffset
 import com.example.ui.theme.HighFrequencySadGreen
 import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.theme.LowFrequencyNahsRed
@@ -364,17 +363,9 @@ fun PlanetaryHoursScreen(
 
         // Timetable List
         itemsIndexed(displayedHours) { index, hour ->
-            var rowVisible by remember(hour.index, selectedTab) {
-                mutableStateOf(false)
-            }
-            LaunchedEffect(hour.index, selectedTab) {
-                delay((index.coerceAtMost(11) * 40).toLong())
-                rowVisible = true
-            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .staggerOffset(rowVisible, index)
                     .animateItem(
                         fadeInSpec = CosmicMotion.entranceSpring,
                         placementSpec = spring(

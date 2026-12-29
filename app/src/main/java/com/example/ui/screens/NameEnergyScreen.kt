@@ -93,7 +93,6 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.pressScale
-import com.example.ui.components.staggerOffset
 import com.example.ui.theme.HighFrequencySadGreen
 import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.theme.LowFrequencyNahsRed
@@ -388,13 +387,6 @@ private fun EnergyCheckerAndLibraryTab(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(filteredList) { index, item ->
-                var rowVisible by remember(item.first, selectedCategoryFilter) {
-                    mutableStateOf(false)
-                }
-                LaunchedEffect(item.first, selectedCategoryFilter) {
-                    delay((index.coerceAtMost(9) * 45).toLong())
-                    rowVisible = true
-                }
                 val isNahs = item.second.contains("نحس")
                 val accentColor = if (isNahs) {
                     LowFrequencyNahsRed
@@ -405,7 +397,6 @@ private fun EnergyCheckerAndLibraryTab(
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .staggerOffset(rowVisible, index)
                         .animateItem(
                             fadeInSpec = CosmicMotion.entranceSpring,
                             placementSpec = spring(
@@ -703,18 +694,10 @@ private fun ReverseAbjadFinderTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(matches) { index, entry ->
-                    var rowVisible by remember(entry.name, entry.abjadKabir) {
-                        mutableStateOf(false)
-                    }
-                    LaunchedEffect(entry.name, entry.abjadKabir) {
-                        delay((index.coerceAtMost(9) * 45).toLong())
-                        rowVisible = true
-                    }
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .staggerOffset(rowVisible, index)
-                            .animateItem(
+                                .animateItem(
                                 fadeInSpec = CosmicMotion.entranceSpring,
                                 placementSpec = spring(
                                     dampingRatio = 0.82f,
