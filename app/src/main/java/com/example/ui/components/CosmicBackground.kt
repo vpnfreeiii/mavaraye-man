@@ -228,7 +228,7 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
             )
 
             // Sun glow in the top corner, warm and diffuse.
-            val sunCenter = Offset(w * 0.84f, h * 0.09f)
+            val sunCenter = Offset(w * 0.82f, h * 0.13f)
             val sunRadius = maxDim * 0.55f
             drawCircle(
                 brush = Brush.radialGradient(
@@ -244,9 +244,15 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
                 center = sunCenter
             )
             drawCircle(
-                color = Color(0xFFFFF3D6).copy(alpha = 0.85f),
+                color = Color(0xFFFFC95E).copy(alpha = 0.95f),
                 radius = maxDim * 0.048f,
-                center = Offset(w * 0.84f, h * 0.105f)
+                center = Offset(w * 0.82f, h * 0.13f)
+            )
+            drawCircle(
+                color = Color(0xFFFFE3A3).copy(alpha = 0.55f),
+                radius = maxDim * 0.062f,
+                center = Offset(w * 0.82f, h * 0.13f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = maxDim * 0.006f)
             )
 
             // Slow drifting clouds: soft white ellipses hugging the
@@ -255,7 +261,7 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
             val cloudYs = floatArrayOf(0.06f, 0.13f, 0.88f, 0.95f, 0.20f)
             val cloudXs = floatArrayOf(0.15f, 0.72f, 0.30f, 0.82f, 0.48f)
             val cloudWs = floatArrayOf(0.85f, 0.65f, 0.95f, 0.70f, 0.55f)
-            val cloudCycles = floatArrayOf(10f, 14f, 10f, 14f, 18f)
+            val cloudCycles = floatArrayOf(18f, 24f, 18f, 24f, 30f)
             for (i in cloudYs.indices) {
                 val cx = frac(cloudXs[i] + cloudCycles[i] * t / 3600f) * (w * 1.6f) - w * 0.3f
                 val cy = h * cloudYs[i] + sin(twoPi * t / 900f + i * 2.1f) * h * 0.006f
