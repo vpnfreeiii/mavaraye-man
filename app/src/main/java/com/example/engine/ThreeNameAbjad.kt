@@ -21,45 +21,10 @@ object ThreeNameAbjad {
         return if (value.isNullOrEmpty()) null else value
     }
 
-    private fun normalizeKey(input: String): String {
-        return input
-            .replace('\u200c', ' ')
-            .replace("ي", "ی")
-            .replace("ك", "ک")
-            .replace("أ", "ا")
-            .replace("إ", "ا")
-            .replace("آ", "ا")
-            .replace(" ", "")
-            .trim()
-            .lowercase()
-    }
-
-    private val nahsKeys: Set<String> by lazy {
-        AbjadEngine.NAHS_NAMES
-            .map { normalizeKey(it) }
-            .toSet()
-    }
-
-    private val sadKeys: Set<String> by lazy {
-        AbjadEngine.ALL_SAD_ENTRIES
-            .map { normalizeKey(it.name) }
-            .toSet()
-    }
-
-    /** تعیین سعد یا نحس بودن یک نام */
+    /** تعیین سعد یا نحس بودن یک نام؛ همان روش مشترک AbjadEngine برای شخص، مادر و پدر */
     fun statusOf(name: String?): NameEnergyType {
         val cleanName = clean(name) ?: return NameEnergyType.UNKNOWN
-        val key = normalizeKey(cleanName)
-
-        if (key.isEmpty()) {
-            return NameEnergyType.UNKNOWN
-        }
-
-        return when {
-            nahsKeys.contains(key) -> NameEnergyType.NAHS
-            sadKeys.contains(key) -> NameEnergyType.SAD
-            else -> NameEnergyType.UNKNOWN
-        }
+        return AbjadEngine.evaluateNameStatus(cleanName)
     }
 
     /**

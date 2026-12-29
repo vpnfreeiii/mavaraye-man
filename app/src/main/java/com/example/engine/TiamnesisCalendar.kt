@@ -68,15 +68,9 @@ object TiamnesisCalendar {
         12 to MonthlyTiamnesisEntity("Odin", "Jupiter", "Perception, Conquest, Dominion")
     )
 
-    val JALALI_MONTH_NAMES_FA = listOf(
-        "", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
-        "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
-    )
-
-    val JALALI_MONTH_NAMES_EN = listOf(
-        "", "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
-        "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"
-    )
+    // نام ماه‌ها از مبدل واحد JalaliCalendar می‌آید (خانه صفر برای شماره ماه ۱ تا ۱۲)
+    val JALALI_MONTH_NAMES_FA = listOf("") + JalaliCalendar.MONTHS_FA
+    val JALALI_MONTH_NAMES_EN = listOf("") + JalaliCalendar.MONTHS_EN
 
     val DAILY_ENTITIES_FA = mapOf(
         Calendar.SATURDAY to Pair("شنبه", "Bael x Quetzalcoatl"),
@@ -188,63 +182,11 @@ object TiamnesisCalendar {
         )
     }
 
-    /**
-     * Exact Gregorian to Jalali (Solar)
-     */
-    fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
-        val gDaysInMonth = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
-        val gy2 = if (gm > 2) gy + 1 else gy
-        var days = 355666 + (365 * gy) + ((gy2 + 3) / 4) - ((gy2 + 99) / 100) + ((gy2 + 399) / 400) + gd + gDaysInMonth[gm - 1]
-        var jy = -1595 + (33 * (days / 12053))
-        days %= 12053
-        jy += 4 * (days / 1461)
-        days %= 1461
-        if (days > 365) {
-            jy += (days - 1) / 365
-            days = (days - 1) % 365
-        }
-        val jm: Int
-        val jd: Int
-        if (days < 186) {
-            jm = 1 + (days / 31)
-            jd = 1 + (days % 31)
-        } else {
-            jm = 7 + ((days - 186) / 30)
-            jd = 1 + ((days - 186) % 30)
-        }
-        return Triple(jy, jm, jd)
-    }
+    /** تبدیل میلادی به شمسی با مبدل واحد برنامه */
+    fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> =
+        JalaliCalendar.toJalali(gy, gm, gd)
 
-    /**
-     * Exact Jalali to Gregorian
-     */
-    fun jalaliToGregorian(jy: Int, jm: Int, jd: Int): Triple<Int, Int, Int> {
-        val jy2 = jy + 1595
-        var days = -355668 + (365 * jy2) + ((jy2 / 33) * 8) + (((jy2 % 33) + 3) / 4) + jd + if (jm < 7) ((jm - 1) * 31) else (((jm - 7) * 30) + 186)
-        var gy = 400 * (days / 146097)
-        days %= 146097
-        if (days > 36524) {
-            gy += 100 * (--days / 36524)
-            days %= 36524
-            if (days >= 365) days++
-        }
-        gy += 4 * (days / 1461)
-        days %= 1461
-        if (days > 365) {
-            gy += (days - 1) / 365
-            days = (days - 1) % 365
-        }
-        var gd = days + 1
-        val salA = intArrayOf(0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        val isLeap = (gy % 4 == 0 && gy % 100 != 0) || (gy % 400 == 0)
-        var gm = 0
-        while (gm < 12) {
-            var dim = salA[gm + 1]
-            if (gm == 1 && isLeap) dim = 29
-            if (gd <= dim) break
-            gd -= dim
-            gm++
-        }
-        return Triple(gy, gm + 1, gd)
-    }
+    /** تبدیل شمسی به میلادی با مبدل واحد برنامه */
+    fun jalaliToGregorian(jy: Int, jm: Int, jd: Int): Triple<Int, Int, Int> =
+        JalaliCalendar.toGregorian(jy, jm, jd)
 }

@@ -81,7 +81,7 @@ import com.example.engine.AstroCalendarData
 import com.example.engine.AstroCalendarEngine
 import com.example.engine.AstroEvent
 import com.example.engine.AstroEventType
-import com.example.engine.AstroJalali
+import com.example.engine.JalaliCalendar
 import com.example.engine.TiamnesisCalendar
 import com.example.model.PlanetPosition
 import com.example.ui.theme.CosmicGold
@@ -959,7 +959,7 @@ private fun DateJumpCard(
     val gy = calendar.get(Calendar.YEAR)
     val gm = calendar.get(Calendar.MONTH) + 1
     val gd = calendar.get(Calendar.DAY_OF_MONTH)
-    val jalali = remember(momentMillis) { AstroJalali.toJalali(gy, gm, gd) }
+    val jalali = remember(momentMillis) { JalaliCalendar.toJalali(gy, gm, gd) }
 
     var isJalaliMode by rememberSaveable { mutableStateOf(isFa) }
     var yearText by remember(momentMillis, isJalaliMode) {
@@ -1142,8 +1142,8 @@ private fun DateJumpCard(
                         }
 
                         val target: Triple<Int, Int, Int>? = if (isJalaliMode) {
-                            if (AstroJalali.isValidJalali(y, m, d)) {
-                                AstroJalali.toGregorian(y, m, d)
+                            if (JalaliCalendar.isValidJalali(y, m, d)) {
+                                JalaliCalendar.toGregorian(y, m, d)
                             } else {
                                 null
                             }
@@ -2037,8 +2037,8 @@ private fun formatDateOnly(millis: Long, isFa: Boolean): String {
     val gd = calendar.get(Calendar.DAY_OF_MONTH)
 
     return if (isFa) {
-        val jalali = AstroJalali.toJalali(gy, gm, gd)
-        val monthName = AstroJalali.MONTHS_FA[
+        val jalali = JalaliCalendar.toJalali(gy, gm, gd)
+        val monthName = JalaliCalendar.MONTHS_FA[
             (jalali.second - 1).coerceIn(0, 11)
         ]
         val weekday = persianWeekday(calendar.get(Calendar.DAY_OF_WEEK))

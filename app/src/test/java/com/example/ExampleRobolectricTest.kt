@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.engine.AbjadEngine
 import com.example.engine.NatalChartEngine
 import com.example.model.AppSettings
+import com.example.model.CityLocation
 import com.example.model.NameEnergyType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -81,7 +82,7 @@ class ExampleRobolectricTest {
 
     @Test
     fun `natal chart calculation verifies ascendant and sun position`() {
-        val tehran = NatalChartEngine.PRESET_CITIES[0]
+        val tehran = CityLocation("تهران", "Tehran", 35.6892, 51.3890, 3.5)
         val natal = NatalChartEngine.calculateNatalChart(
             year = 2000,
             month = 6,
