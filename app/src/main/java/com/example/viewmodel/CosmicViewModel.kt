@@ -585,11 +585,28 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     // --- Planetary Hours ---
     // Device GPS location, when the user grants it. Takes priority
     // over the birth-chart city; Bandar Deylam is the fallback.
-    private val _deviceLocation = MutableStateFlow<Pair<Double, Double>?>(null)
+    private val _deviceLocation = MutableStateFlow<Pair<Double, Double>?>(
+        repository.loadLastLocation()?.let { it.first to it.second }
+    )
     val deviceLocation: StateFlow<Pair<Double, Double>?> = _deviceLocation.asStateFlow()
+
+    private val _locationLabel = MutableStateFlow(
+        repository.loadLastLocation()?.third ?: ""
+    )
+    val locationLabel: StateFlow<String> = _locationLabel.asStateFlow()
 
     fun setDeviceLocation(latitude: Double, longitude: Double) {
         _deviceLocation.value = latitude to longitude
+        _locationLabel.value = ""
+        repository.saveLastLocation(latitude, longitude, "")
+        refreshPlanetaryHours()
+    }
+
+    /** Manual location (offline): a preset city or typed coordinates. */
+    fun setManualLocation(latitude: Double, longitude: Double, label: String) {
+        _deviceLocation.value = latitude to longitude
+        _locationLabel.value = label
+        repository.saveLastLocation(latitude, longitude, label)
         refreshPlanetaryHours()
     }
 

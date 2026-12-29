@@ -19,6 +19,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,6 +107,8 @@ fun PlanetaryHoursScreen(
     val globalRefreshKey by viewModel.globalRefreshTrigger.collectAsState()
     val selectedCity by viewModel.selectedCity.collectAsState()
     val deviceLocation by viewModel.deviceLocation.collectAsState()
+    val locationLabel by viewModel.locationLabel.collectAsState()
+    var showManualLocation by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     fun applyDeviceLocation() {
@@ -156,6 +161,7 @@ fun PlanetaryHoursScreen(
         )
     }
     val sunCityName = when {
+        deviceLocation != null && locationLabel.isNotEmpty() -> locationLabel
         deviceLocation != null -> if (isFa) "موقعیت شما" else "your location"
         isFa -> selectedCity?.nameFa ?: SunTimes.DEFAULT_CITY_FA
         else -> selectedCity?.nameEn ?: SunTimes.DEFAULT_CITY_EN
@@ -220,35 +226,40 @@ fun PlanetaryHoursScreen(
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(palette.actionGradient)
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        brush = Brush.linearGradient(
-                                            palette.borderGradient
-                                        ),
-                                        shape = CircleShape
-                                    )
-                                    .clickable { requestDeviceLocation() }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            // Compact location chips: GPS or manual.
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = when {
-                                        deviceLocation != null && isFa ->
-                                            "موقعیت GPS فعال است؛ به‌روزرسانی"
-                                        deviceLocation != null ->
-                                            "GPS location active; refresh"
-                                        isFa -> "استفاده از موقعیت GPS من"
-                                        else -> "Use my GPS location"
+                                SmallLocationChip(
+                                    text = if (deviceLocation != null &&
+                                        locationLabel.isEmpty()
+                                    ) {
+                                        if (isFa) "GPS فعال" else "GPS on"
+                                    } else {
+                                        "GPS"
                                     },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.onPrimary
+                                    palette = palette,
+                                    onClick = { requestDeviceLocation() }
+                                )
+                                SmallLocationChip(
+                                    text = if (isFa) "دستی" else "Manual",
+                                    palette = palette,
+                                    onClick = {
+                                        showManualLocation = !showManualLocation
+                                    }
+                                )
+                            }
+                            if (showManualLocation) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                ManualLocationPanel(
+                                    isFa = isFa,
+                                    palette = palette,
+                                    onPick = { lat, lon, label ->
+                                        viewModel.setManualLocation(lat, lon, label)
+                                        showManualLocation = false
+                                    }
                                 )
                             }
                         }
@@ -739,6 +750,127 @@ private fun CurrentHourProgress(
             color = palette.primary,
             format = { counted -> if (isFa) "$counted٪" else "$counted%" }
         )
+    }
+}
+
+
+/** Tiny pill button for location actions; keeps the header uncluttered. */
+@Composable
+private fun SmallLocationChip(
+    text: String,
+    palette: com.example.ui.theme.CosmicPalette,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Brush.linearGradient(palette.actionGradient))
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(palette.borderGradient),
+                shape = CircleShape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = palette.onPrimary
+        )
+    }
+}
+
+private data class PresetCity(
+    val nameFa: String,
+    val nameEn: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
+private val PRESET_CITIES = listOf(
+    PresetCity("بندر دیلم", "Bandar Deylam", 30.05, 50.27),
+    PresetCity("تهران", "Tehran", 35.6892, 51.3890),
+    PresetCity("شیراز", "Shiraz", 29.5918, 52.5837),
+    PresetCity("مشهد", "Mashhad", 36.2605, 59.6168),
+    PresetCity("اصفهان", "Isfahan", 32.6546, 51.6680),
+    PresetCity("تبریز", "Tabriz", 38.0962, 46.2738),
+    PresetCity("اهواز", "Ahvaz", 31.3183, 48.6706),
+    PresetCity("بندرعباس", "Bandar Abbas", 27.1832, 56.2666),
+    PresetCity("کرمان", "Kerman", 30.2907, 57.0679),
+    PresetCity("رشت", "Rasht", 37.2808, 49.5832)
+)
+
+/**
+ * Offline manual location: preset city chips plus typed coordinates.
+ * Works with no internet at all; the choice is saved as the last
+ * known location.
+ */
+@Composable
+private fun ManualLocationPanel(
+    isFa: Boolean,
+    palette: com.example.ui.theme.CosmicPalette,
+    onPick: (Double, Double, String) -> Unit
+) {
+    var latText by remember { mutableStateOf("") }
+    var lonText by remember { mutableStateOf("") }
+    Column {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            PRESET_CITIES.forEach { city ->
+                SmallLocationChip(
+                    text = if (isFa) city.nameFa else city.nameEn,
+                    palette = palette,
+                    onClick = {
+                        onPick(
+                            city.latitude,
+                            city.longitude,
+                            if (isFa) city.nameFa else city.nameEn
+                        )
+                    }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = latText,
+                onValueChange = { latText = it },
+                label = {
+                    Text(if (isFa) "عرض جغرافیایی" else "Latitude")
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = lonText,
+                onValueChange = { lonText = it },
+                label = {
+                    Text(if (isFa) "طول جغرافیایی" else "Longitude")
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            SmallLocationChip(
+                text = if (isFa) "ثبت" else "Set",
+                palette = palette,
+                onClick = {
+                    val lat = latText.toDoubleOrNull()
+                    val lon = lonText.toDoubleOrNull()
+                    if (lat != null && lon != null &&
+                        lat in -90.0..90.0 && lon in -180.0..180.0
+                    ) {
+                        onPick(lat, lon, if (isFa) "موقعیت دستی" else "Manual")
+                    }
+                }
+            )
+        }
     }
 }
 
