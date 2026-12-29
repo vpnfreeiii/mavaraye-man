@@ -19,6 +19,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -151,7 +156,11 @@ fun PlanetaryHoursScreen(
 
     val sunToday = remember(deviceLocation, selectedCity, globalRefreshKey, planetaryHours) {
         val cal = Calendar.getInstance()
-        val tz = cal.timeZone.getOffset(cal.timeInMillis) / 3600000.0
+        val tz = if (locationLabel.isNotEmpty()) {
+            3.5
+        } else {
+            cal.timeZone.getOffset(cal.timeInMillis) / 3600000.0
+        }
         SunTimes.forDate(
             cal,
             deviceLocation?.first ?: selectedCity?.latitude
@@ -784,9 +793,10 @@ private fun SmallLocationChip(
 }
 
 /**
- * Offline manual location: preset city chips plus typed coordinates.
- * Works with no internet at all; the choice is saved as the last
- * known location.
+ * Offline manual location, styled like the birth-chart city picker:
+ * a rounded search field and neat glass rows. Province first, then
+ * its cities; direct search jumps straight to a city. Works with no
+ * internet at all; the choice is saved as the last known location.
  */
 @Composable
 private fun ManualLocationPanel(
@@ -807,9 +817,10 @@ private fun ManualLocationPanel(
             IranCities.ALL.filter { city ->
                 city.nameFa.contains(q) ||
                     city.nameEn.contains(q, ignoreCase = true)
-            }.take(24)
+            }.take(20)
         }
     }
+
     Column {
         OutlinedTextField(
             value = query,
@@ -817,95 +828,123 @@ private fun ManualLocationPanel(
             label = {
                 Text(
                     if (isFa) {
-                        "جستجوی مستقیم شهر (${IranCities.ALL.size} شهر ایران)"
+                        "نام شهر (فارسی یا انگلیسی)"
                     } else {
-                        "Search city (${IranCities.ALL.size} Iranian cities)"
+                        "City name"
                     }
                 )
             },
             singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            leadingIcon = {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = { query = "" },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         )
+
         Spacer(modifier = Modifier.height(8.dp))
-        if (searching) {
-            // Direct search results across all provinces.
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                filteredCities.forEach { city ->
-                    SmallLocationChip(
-                        text = if (isFa) city.nameFa else city.nameEn,
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(240.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            when {
+                searching -> {
+                    if (filteredCities.isEmpty()) {
+                        Text(
+                            text = if (isFa) {
+                                "شهری پیدا نشد"
+                            } else {
+                                "No city found"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
+                    filteredCities.forEachIndexed { index, city ->
+                        LocationRow(
+                            title = if (isFa) city.nameFa else city.nameEn,
+                            subtitle = city.provinceFa,
+                            palette = palette,
+                            delayMillis = (index * 40).coerceAtMost(320),
+                            onClick = {
+                                onPick(
+                                    city.latitude,
+                                    city.longitude,
+                                    if (isFa) city.nameFa else city.nameEn
+                                )
+                            }
+                        )
+                    }
+                }
+                selectedProvince == null -> {
+                    IranCities.PROVINCES.forEachIndexed { index, province ->
+                        LocationRow(
+                            title = province,
+                            subtitle = if (isFa) {
+                                "${IranCities.citiesOf(province).size} شهر"
+                            } else {
+                                "${IranCities.citiesOf(province).size} cities"
+                            },
+                            palette = palette,
+                            delayMillis = (index * 30).coerceAtMost(300),
+                            onClick = { selectedProvince = province }
+                        )
+                    }
+                }
+                else -> {
+                    LocationRow(
+                        title = if (isFa) "بازگشت به استان‌ها" else "Back to provinces",
+                        subtitle = selectedProvince ?: "",
                         palette = palette,
-                        onClick = {
-                            onPick(
-                                city.latitude,
-                                city.longitude,
-                                if (isFa) city.nameFa else city.nameEn
+                        delayMillis = 0,
+                        onClick = { selectedProvince = null }
+                    )
+                    IranCities.citiesOf(selectedProvince ?: "")
+                        .forEachIndexed { index, city ->
+                            LocationRow(
+                                title = if (isFa) city.nameFa else city.nameEn,
+                                subtitle = city.provinceFa,
+                                palette = palette,
+                                delayMillis = (index * 40).coerceAtMost(320),
+                                onClick = {
+                                    onPick(
+                                        city.latitude,
+                                        city.longitude,
+                                        if (isFa) city.nameFa else city.nameEn
+                                    )
+                                }
                             )
                         }
-                    )
-                }
-            }
-        } else if (selectedProvince == null) {
-            // Step 1: pick a province.
-            Text(
-                text = if (isFa) "استان را انتخاب کنید:" else "Pick a province:",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                IranCities.PROVINCES.forEach { province ->
-                    SmallLocationChip(
-                        text = province,
-                        palette = palette,
-                        onClick = { selectedProvince = province }
-                    )
-                }
-            }
-        } else {
-            // Step 2: cities of the chosen province.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SmallLocationChip(
-                    text = if (isFa) "بازگشت" else "Back",
-                    palette = palette,
-                    onClick = { selectedProvince = null }
-                )
-                Text(
-                    text = selectedProvince ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                IranCities.citiesOf(selectedProvince ?: "").forEach { city ->
-                    SmallLocationChip(
-                        text = if (isFa) city.nameFa else city.nameEn,
-                        palette = palette,
-                        onClick = {
-                            onPick(
-                                city.latitude,
-                                city.longitude,
-                                if (isFa) city.nameFa else city.nameEn
-                            )
-                        }
-                    )
                 }
             }
         }
+
         Spacer(modifier = Modifier.height(8.dp))
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -917,6 +956,7 @@ private fun ManualLocationPanel(
                     Text(if (isFa) "عرض جغرافیایی" else "Latitude")
                 },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
@@ -926,6 +966,7 @@ private fun ManualLocationPanel(
                     Text(if (isFa) "طول جغرافیایی" else "Longitude")
                 },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f)
             )
             SmallLocationChip(
@@ -941,6 +982,51 @@ private fun ManualLocationPanel(
                     }
                 }
             )
+        }
+    }
+}
+
+/** One neat glass row, like the birth-chart city results. */
+@Composable
+private fun LocationRow(
+    title: String,
+    subtitle: String,
+    palette: com.example.ui.theme.CosmicPalette,
+    delayMillis: Int,
+    onClick: () -> Unit
+) {
+    AnimatedEntrance(
+        delayMillis = delayMillis,
+        modifier = Modifier.padding(vertical = 3.dp)
+    ) {
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onClick,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(7.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.tertiary,
+                    fontSize = 10.sp
+                )
+            }
         }
     }
 }
