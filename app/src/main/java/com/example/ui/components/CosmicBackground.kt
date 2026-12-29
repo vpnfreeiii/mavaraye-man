@@ -178,8 +178,9 @@ private fun frac(value: Float): Float = value - floor(value)
  * all periods divide 3600s so the restart is invisible. Stars and the
  * shooting-star schedule are precomputed; per frame only a few gradient
  * brushes are allocated. Colors come from [LocalCosmicPalette], so theme
- * changes melt the sky into the new palette. Light mode is a luminous
- * pearl sky with faint stars and a barely-there shooting star.
+ * changes melt the sky into the new palette. Light mode is a daytime
+ * galactic sky: dawn wash, sun glow, slow drifting clouds, faint
+ * daytime stars and a barely-there shooting star.
  */
 @Composable
 fun CosmicBackground(modifier: Modifier = Modifier) {
@@ -209,6 +210,78 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
 
         // Base palette gradient.
         drawRect(brush = Brush.verticalGradient(palette.backgroundGradient))
+
+        if (!dark) {
+            // Daytime galactic sky: a soft dawn wash over the palette
+            // gradient — sky blue up top melting into a warm horizon —
+            // so light mode feels like morning in the same universe,
+            // not a washed-out night sky.
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF9FD4FF).copy(alpha = 0.42f),
+                        Color(0xFFCFE9FF).copy(alpha = 0.26f),
+                        Color.Transparent,
+                        Color(0xFFFFE3B3).copy(alpha = 0.30f)
+                    )
+                )
+            )
+
+            // Sun glow in the top corner, warm and diffuse.
+            val sunCenter = Offset(w * 0.86f, h * 0.02f)
+            val sunRadius = maxDim * 0.55f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFD98A).copy(alpha = 0.55f),
+                        Color(0xFFFFE9BE).copy(alpha = 0.22f),
+                        Color.Transparent
+                    ),
+                    center = sunCenter,
+                    radius = sunRadius
+                ),
+                radius = sunRadius,
+                center = sunCenter
+            )
+            drawCircle(
+                color = Color(0xFFFFF3D6).copy(alpha = 0.85f),
+                radius = maxDim * 0.035f,
+                center = Offset(w * 0.86f, h * 0.045f)
+            )
+
+            // Slow drifting clouds: soft white ellipses hugging the
+            // top and bottom edges so text stays readable. Integer
+            // drift cycles keep the wrap seamless on the sky clock.
+            val cloudYs = floatArrayOf(0.06f, 0.13f, 0.88f, 0.95f, 0.20f)
+            val cloudXs = floatArrayOf(0.15f, 0.72f, 0.30f, 0.82f, 0.48f)
+            val cloudWs = floatArrayOf(0.85f, 0.65f, 0.95f, 0.70f, 0.55f)
+            val cloudCycles = floatArrayOf(2f, 3f, 2f, 3f, 4f)
+            for (i in cloudYs.indices) {
+                val cx = frac(cloudXs[i] + cloudCycles[i] * t / 3600f) * (w * 1.6f) - w * 0.3f
+                val cy = h * cloudYs[i] + sin(twoPi * t / 900f + i * 2.1f) * h * 0.006f
+                val cw = w * cloudWs[i]
+                val ch = h * 0.055f
+                for (puff in 0 until 3) {
+                    val puffCx = cx + (puff - 1) * cw * 0.24f
+                    val puffCy = cy + if (puff == 1) -ch * 0.35f else ch * 0.12f
+                    val puffW = cw * if (puff == 1) 0.52f else 0.42f
+                    val puffH = ch * if (puff == 1) 1.25f else 0.95f
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.50f),
+                                Color.White.copy(alpha = 0.18f),
+                                Color.Transparent
+                            ),
+                            center = Offset(puffCx, puffCy),
+                            radius = puffW * 0.5f
+                        ),
+                        topLeft = Offset(puffCx - puffW * 0.5f, puffCy - puffH * 0.5f),
+                        size = androidx.compose.ui.geometry.Size(puffW, puffH)
+                    )
+                }
+            }
+        }
 
         // Nebula glows: very subtle, slow positional drift + hue shift
         // toward the next palette color. Periods divide the clock cycle.
