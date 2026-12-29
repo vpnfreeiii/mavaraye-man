@@ -71,9 +71,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -781,7 +779,6 @@ private fun NameEnergyTabBar(
         animationSpec = CosmicMotion.indicatorSpring,
         label = "nameEnergyTabIndicator"
     )
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     BoxWithConstraints(
         modifier = Modifier
@@ -804,12 +801,10 @@ private fun NameEnergyTabBar(
                 .offset {
                     val travel = (indicatorWidth + gap).toPx()
                     val start = pad.toPx()
-                    val x = if (isRtl) {
-                        constraints.maxWidth - start -
-                            indicatorWidth.toPx() - indicatorFraction * travel
-                    } else {
-                        start + indicatorFraction * travel
-                    }
+                    // Modifier.offset already mirrors x in RTL,
+                    // so no manual mirroring here: fraction 0 sits
+                    // under the first pill in both directions.
+                    val x = start + indicatorFraction * travel
                     IntOffset(x.roundToInt(), pad.roundToPx())
                 }
                 .size(width = indicatorWidth, height = 44.dp)
