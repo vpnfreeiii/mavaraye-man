@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import kotlinx.coroutines.delay
+import com.example.engine.SunTimes
 import com.example.model.PlanetaryHour
 import com.example.ui.components.AnimatedCountText
 import com.example.ui.components.AnimatedEntrance
@@ -90,6 +91,31 @@ fun PlanetaryHoursScreen(
     }
 
     val globalRefreshKey by viewModel.globalRefreshTrigger.collectAsState()
+    val selectedCity by viewModel.selectedCity.collectAsState()
+
+    // Keep the current hour honest while the screen stays open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            viewModel.refreshPlanetaryHours()
+        }
+    }
+
+    val sunToday = remember(selectedCity, globalRefreshKey, planetaryHours) {
+        val cal = Calendar.getInstance()
+        val tz = cal.timeZone.getOffset(cal.timeInMillis) / 3600000.0
+        SunTimes.forDate(
+            cal,
+            selectedCity?.latitude ?: SunTimes.DEFAULT_LATITUDE,
+            selectedCity?.longitude ?: SunTimes.DEFAULT_LONGITUDE,
+            tz
+        )
+    }
+    val sunCityName = if (isFa) {
+        selectedCity?.nameFa ?: SunTimes.DEFAULT_CITY_FA
+    } else {
+        selectedCity?.nameEn ?: SunTimes.DEFAULT_CITY_EN
+    }
     val palette = LocalCosmicPalette.current
 
     LazyColumn(
@@ -137,9 +163,13 @@ fun PlanetaryHoursScreen(
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = if (isFa) {
-                                    "توالی کلدانی کواکب، سعد و نحس ساعات و اعمال مناسب"
+                                    "طلوع ${SunTimes.format(sunToday.sunriseMinutes)}" +
+                                        " و غروب ${SunTimes.format(sunToday.sunsetMinutes)}" +
+                                        " در $sunCityName؛ ساعات روز و شب واقعی‌اند"
                                 } else {
-                                    "Chaldean order, auspicious energies & activities"
+                                    "Sunrise ${SunTimes.format(sunToday.sunriseMinutes)}" +
+                                        ", sunset ${SunTimes.format(sunToday.sunsetMinutes)}" +
+                                        " in $sunCityName; real day & night hours"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

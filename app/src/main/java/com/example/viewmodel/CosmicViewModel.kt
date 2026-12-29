@@ -379,6 +379,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
             minute = _birthMinute.value
         )
         _selectedCity.value = city
+        refreshPlanetaryHours()
 
         _natalChartResult.value = NatalChartEngine.calculateNatalChart(
             year = _birthYear.value,
@@ -583,7 +584,14 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
 
     // --- Planetary Hours ---
     fun refreshPlanetaryHours() {
-        _planetaryHours.value = AbjadEngine.calculatePlanetaryHours(Calendar.getInstance())
+        val city = _selectedCity.value
+        _planetaryHours.value = if (city != null) {
+            AbjadEngine.calculatePlanetaryHours(
+                Calendar.getInstance(), city.latitude, city.longitude
+            )
+        } else {
+            AbjadEngine.calculatePlanetaryHours(Calendar.getInstance())
+        }
     }
 
     // --- History Actions ---

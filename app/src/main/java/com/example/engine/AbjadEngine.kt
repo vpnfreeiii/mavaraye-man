@@ -517,11 +517,46 @@ object AbjadEngine {
 
     /**
      * Daily Planetary Hours (ساعات کواکب):
-     * Computes the 24 astronomical hours of the current day (12 diurnal, 12 nocturnal)
-     * following the classical Chaldean planetary sequence.
+     * Real temporal hours: the 12 day hours divide sunrise->sunset and
+     * the 12 night hours divide sunset->next sunrise for the given
+     * place, following the classical Chaldean planetary sequence.
+     * Before sunrise the previous day still rules.
      */
-    fun calculatePlanetaryHours(calendar: Calendar = Calendar.getInstance()): List<PlanetaryHour> {
-        val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) // 1=Sunday, 2=Monday, ..., 7=Saturday
+    fun calculatePlanetaryHours(
+        calendar: Calendar = Calendar.getInstance(),
+        latitude: Double = SunTimes.DEFAULT_LATITUDE,
+        longitude: Double = SunTimes.DEFAULT_LONGITUDE
+    ): List<PlanetaryHour> {
+        // Real sunrise/sunset for the place (default Bandar Deylam).
+        // The astrological day starts at sunrise: before sunrise we are
+        // still in the previous day's night hours, ruled by yesterday.
+        val tzOffsetHours = calendar.timeZone.getOffset(calendar.timeInMillis) / 3600000.0
+        val nowMinutes = calendar.get(Calendar.HOUR_OF_DAY) * 60.0 +
+            calendar.get(Calendar.MINUTE) + calendar.get(Calendar.SECOND) / 60.0
+        val todaySun = SunTimes.forDate(calendar, latitude, longitude, tzOffsetHours)
+
+        val astroDay = calendar.clone() as Calendar
+        if (nowMinutes < todaySun.sunriseMinutes) {
+            astroDay.add(Calendar.DAY_OF_YEAR, -1)
+        }
+        val sun = SunTimes.forDate(astroDay, latitude, longitude, tzOffsetHours)
+        val nextDay = (astroDay.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+        val nextSunrise = SunTimes.forDate(
+            nextDay, latitude, longitude, tzOffsetHours
+        ).sunriseMinutes + 1440.0
+
+        // Minutes since this astrological day's sunrise.
+        val sinceSunrise = if (nowMinutes >= todaySun.sunriseMinutes &&
+            astroDay.get(Calendar.DAY_OF_YEAR) == calendar.get(Calendar.DAY_OF_YEAR)
+        ) {
+            nowMinutes - sun.sunriseMinutes
+        } else {
+            nowMinutes + 1440.0 - sun.sunriseMinutes
+        }
+
+        val dayOfWeek = astroDay.get(Calendar.DAY_OF_WEEK) // 1=Sunday, 2=Monday, ..., 7=Saturday
 
         // Day ruler in esoteric astrology:
         // Sunday (1) -> Sun
@@ -567,14 +602,12 @@ object AbjadEngine {
                 listOf("Short Journeys", "Intuitive Insights", "Gatherings", "Rest & Renewal"))
         )
 
-        val currentHourOfDay = calendar.get(Calendar.HOUR_OF_DAY)
-        val currentMinute = calendar.get(Calendar.MINUTE)
-        val currentTotalMinutes = currentHourOfDay * 60 + currentMinute
-
-        // Diurnal 12 hours: 06:00 to 18:00 (each hour = 60 mins normalized)
-        // Nocturnal 12 hours: 18:00 to 06:00
-        val sunriseMinutes = 6 * 60
-        val sunsetMinutes = 18 * 60
+        // 12 day hours share sunrise->sunset equally; 12 night hours
+        // share sunset->next sunrise equally (temporal hours). In
+        // winter day hours are shorter than 60 minutes, night longer.
+        val dayHourLength = (sun.sunsetMinutes - sun.sunriseMinutes) / 12.0
+        val nightHourLength = (nextSunrise - sun.sunsetMinutes) / 12.0
+        val sunsetSinceSunrise = sun.sunsetMinutes - sun.sunriseMinutes
 
         val list = mutableListOf<PlanetaryHour>()
 
@@ -582,9 +615,10 @@ object AbjadEngine {
         for (h in 0 until 12) {
             val planetIdx = (dayRulerIndex + h) % 7
             val p = chaldeanPlanets[planetIdx]
-            val startMin = sunriseMinutes + h * 60
-            val endMin = startMin + 60
-            val isCurrent = currentTotalMinutes in startMin until endMin
+            val start = sun.sunriseMinutes + h * dayHourLength
+            val end = start + dayHourLength
+            val isCurrent = sinceSunrise >= h * dayHourLength &&
+                sinceSunrise < (h + 1) * dayHourLength
 
             list.add(
                 PlanetaryHour(
@@ -594,8 +628,8 @@ object AbjadEngine {
                     planetNameFa = p.nameFa,
                     planetNameEn = p.nameEn,
                     planetSymbol = p.symbol,
-                    startTime = formatTime(startMin),
-                    endTime = formatTime(endMin),
+                    startTime = formatTime(start),
+                    endTime = formatTime(end),
                     isCurrent = isCurrent,
                     cosmicEnergyFa = p.energyFa,
                     cosmicEnergyEn = p.energyEn,
@@ -610,13 +644,10 @@ object AbjadEngine {
         for (h in 0 until 12) {
             val planetIdx = (dayRulerIndex + 12 + h) % 7
             val p = chaldeanPlanets[planetIdx]
-            val startMin = (sunsetMinutes + h * 60) % (24 * 60)
-            val endMin = (startMin + 60) % (24 * 60)
-            val isCurrent = if (startMin > endMin) {
-                currentTotalMinutes >= startMin || currentTotalMinutes < endMin
-            } else {
-                currentTotalMinutes in startMin until endMin
-            }
+            val start = sun.sunsetMinutes + h * nightHourLength
+            val end = start + nightHourLength
+            val isCurrent = sinceSunrise >= sunsetSinceSunrise + h * nightHourLength &&
+                sinceSunrise < sunsetSinceSunrise + (h + 1) * nightHourLength
 
             list.add(
                 PlanetaryHour(
@@ -626,8 +657,8 @@ object AbjadEngine {
                     planetNameFa = p.nameFa,
                     planetNameEn = p.nameEn,
                     planetSymbol = p.symbol,
-                    startTime = formatTime(startMin),
-                    endTime = formatTime(endMin),
+                    startTime = formatTime(start),
+                    endTime = formatTime(end),
                     isCurrent = isCurrent,
                     cosmicEnergyFa = p.energyFa,
                     cosmicEnergyEn = p.energyEn,
@@ -641,11 +672,8 @@ object AbjadEngine {
         return list
     }
 
-    private fun formatTime(totalMinutes: Int): String {
-        val h = (totalMinutes / 60) % 24
-        val m = totalMinutes % 60
-        return String.format(Locale.US, "%02d:%02d", h, m)
-    }
+    private fun formatTime(totalMinutes: Double): String =
+        SunTimes.format(totalMinutes)
 
     private data class PlanetaryInfo(
         val nameFa: String,

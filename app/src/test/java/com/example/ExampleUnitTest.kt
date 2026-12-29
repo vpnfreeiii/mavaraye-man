@@ -3,6 +3,7 @@ package com.example
 import com.example.engine.AbjadEngine
 import com.example.engine.BirthElement
 import com.example.engine.BirthTemperament
+import com.example.engine.SunTimes
 import com.example.engine.JalaliCalendar
 import com.example.engine.ThreeNameAbjad
 import com.example.engine.TiamnesisCalendar
@@ -12,6 +13,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.util.Calendar
+import java.util.TimeZone
 import org.junit.Test
 
 class ExampleUnitTest {
@@ -144,5 +147,44 @@ class ExampleUnitTest {
         assertEquals("Earth", BirthElement.EARTH.temperamentEn)
         assertEquals("Fire", BirthElement.FIRE.temperamentEn)
         assertEquals("Air", BirthElement.AIR.temperamentEn)
+    }
+
+    @Test
+    fun `sunrise sunset for Bandar Deylam in winter`() {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tehran")).apply {
+            set(2026, Calendar.DECEMBER, 30, 12, 0, 0)
+        }
+        val sun = SunTimes.forDate(cal, 30.05, 50.27, 3.5)
+        // Known values within a few minutes: 07:04 / 17:18
+        assertEquals(7 * 60 + 4.0, sun.sunriseMinutes, 4.0)
+        assertEquals(17 * 60 + 18.0, sun.sunsetMinutes, 4.0)
+    }
+
+    @Test
+    fun `planetary hours are temporal and one is current`() {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tehran")).apply {
+            set(2026, Calendar.DECEMBER, 30, 12, 0, 0)
+        }
+        val hours = AbjadEngine.calculatePlanetaryHours(cal)
+        assertEquals(24, hours.size)
+        assertEquals(1, hours.count { it.isCurrent })
+        // Winter day hour in Deylam is shorter than 60 minutes:
+        // first day hour starts at sunrise about 07:04.
+        assertEquals("07:04", hours.first().startTime)
+        // Night starts at sunset about 17:18.
+        assertEquals("17:18", hours[12].startTime)
+    }
+
+    @Test
+    fun `before sunrise previous day still rules`() {
+        // 2026-12-30 is Wednesday; 03:00 is still Tuesday night,
+        // so the first day hour belongs to Mars (Tuesday ruler).
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tehran")).apply {
+            set(2026, Calendar.DECEMBER, 30, 3, 0, 0)
+        }
+        val hours = AbjadEngine.calculatePlanetaryHours(cal)
+        assertEquals("Mars", hours.first().planetNameEn)
+        assertEquals(1, hours.count { it.isCurrent })
+        assertEquals(false, hours.first { it.isCurrent }.isDay)
     }
 }
