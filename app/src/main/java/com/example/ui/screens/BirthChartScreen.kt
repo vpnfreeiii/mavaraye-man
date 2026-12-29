@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -41,9 +43,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,8 +83,12 @@ import com.example.engine.JalaliCalendar
 import com.example.engine.TraditionalZodiac
 import com.example.model.NatalChartResult
 import com.example.model.PlanetPosition
-import com.example.ui.theme.CosmicGold
-import com.example.ui.theme.CosmicPurple
+import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.CosmicBackground
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GradientButton
+import com.example.ui.components.SectionHeader
+import com.example.ui.components.ZodiacWheel
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.ElementWater
 import com.example.viewmodel.CosmicViewModel
@@ -102,10 +106,10 @@ private const val PLANET_INNER_FACTOR = 0.565f
 private const val ASPECT_RADIUS_FACTOR = 0.475f
 
 // --- رنگ عناصر چهارگانه برای حلقه برج‌ها ---
-private val WheelFire = Color(0xFFE2574C)
-private val WheelEarth = Color(0xFF4CAF50)
-private val WheelAir = Color(0xFFF2C94C)
-private val WheelWater = Color(0xFF4C8CE2)
+private val WheelFire = Color(0xFFF97316)
+private val WheelEarth = Color(0xFF65A30D)
+private val WheelAir = Color(0xFF0284C7)
+private val WheelWater = Color(0xFF6366F1)
 
 private val ZODIAC_GLYPHS = TraditionalZodiac.SIGN_SYMBOLS
 
@@ -209,34 +213,28 @@ fun BirthChartScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+    Box(modifier = modifier.fillMaxSize()) {
+        CosmicBackground(modifier = Modifier.matchParentSize())
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = if (isFa) "زایچه نجومی و موقعیت دقیق کواکب" else "Natal Chart & Planetary Positions",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = CosmicGold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (isFa)
+        AnimatedEntrance {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                SectionHeader(
+                    title = if (isFa) "زایچه نجومی و موقعیت دقیق کواکب" else "Natal Chart & Planetary Positions",
+                    subtitle = if (isFa)
                         "محاسبه طالع الصاعد، برج خورشیدی، قمری و مختصات دایرةالبروج بر مبنای زمان و مکان تولد"
                     else
                         "Calculation of Ascendant, Sun, Moon and planetary longitudes",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp
+                    icon = Icons.Default.AutoAwesome
                 )
             }
         }
@@ -277,15 +275,13 @@ fun BirthChartScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Card(
+        GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = CardDefaults.outlinedCardBorder()
+            contentPadding = PaddingValues(0.dp)
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = CosmicGold, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (isFa) "۱. تاریخ تولد" else "1. Date of Birth",
@@ -348,7 +344,7 @@ fun BirthChartScreen(
                             modifier = Modifier
                                 .weight(1.2f)
                                 .testTag("input_birth_jyear"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(16.dp)
                         )
                         OutlinedTextField(
                             value = jMonthText,
@@ -362,7 +358,7 @@ fun BirthChartScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("input_birth_jmonth"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(16.dp)
                         )
                         OutlinedTextField(
                             value = jDayText,
@@ -376,7 +372,7 @@ fun BirthChartScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("input_birth_jday"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(16.dp)
                         )
                     }
                 } else {
@@ -394,7 +390,7 @@ fun BirthChartScreen(
                             modifier = Modifier
                                 .weight(1.2f)
                                 .testTag("input_birth_year"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(16.dp)
                         )
                         OutlinedTextField(
                             value = monthText,
@@ -408,7 +404,7 @@ fun BirthChartScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("input_birth_month"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(16.dp)
                         )
                         OutlinedTextField(
                             value = dayText,
@@ -422,7 +418,7 @@ fun BirthChartScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("input_birth_day"),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(16.dp)
                         )
                     }
                 }
@@ -436,7 +432,7 @@ fun BirthChartScreen(
                         (if (isFa) "معادل شمسی: " else "Jalali: ") + "${jNow.first}/${jNow.second}/${jNow.third}"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = CosmicGold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
 
@@ -453,15 +449,13 @@ fun BirthChartScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Card(
+        GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = CardDefaults.outlinedCardBorder()
+            contentPadding = PaddingValues(0.dp)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, tint = CosmicPurple, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (isFa) "۲. ساعت دقیق تولد" else "2. Exact Time of Birth",
@@ -486,7 +480,7 @@ fun BirthChartScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("input_birth_hour"),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(16.dp)
                     )
                     OutlinedTextField(
                         value = minuteText,
@@ -501,7 +495,7 @@ fun BirthChartScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("input_birth_minute"),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(16.dp)
                     )
                 }
             }
@@ -541,7 +535,8 @@ fun BirthChartScreen(
             ChooseCityHint(isFa = isFa)
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
+        }
     }
 }
 
@@ -563,15 +558,11 @@ private fun ProfilesCard(
     var nameText by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<BirthProfile?>(null) }
 
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("card_profiles"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = CardDefaults.outlinedCardBorder()
+        contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -583,7 +574,7 @@ private fun ProfilesCard(
                     Icon(
                         Icons.Default.Person,
                         contentDescription = null,
-                        tint = CosmicGold,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -659,7 +650,7 @@ private fun ProfilesCard(
                 Text(
                     text = if (isFa) "ذخیره پروفایل" else "Save Profile",
                     fontWeight = FontWeight.Bold,
-                    color = CosmicGold
+                    color = MaterialTheme.colorScheme.primary
                 )
             },
             text = {
@@ -684,7 +675,7 @@ private fun ProfilesCard(
                             Text(if (isFa) "نام پروفایل" else "Profile name")
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("input_profile_name")
@@ -692,20 +683,15 @@ private fun ProfilesCard(
                 }
             },
             confirmButton = {
-                Button(
+                GradientButton(
+                    text = if (isFa) "ذخیره" else "Save",
                     onClick = {
                         if (onSave(nameText)) {
                             showSaveDialog = false
                         }
                     },
-                    enabled = nameText.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CosmicGold,
-                        contentColor = Color.Black
-                    )
-                ) {
-                    Text(if (isFa) "ذخیره" else "Save")
-                }
+                    enabled = nameText.isNotBlank()
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showSaveDialog = false }) {
@@ -741,7 +727,7 @@ private fun ProfilesCard(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = Color.White
+                        contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
                     Text(if (isFa) "حذف" else "Delete")
@@ -765,13 +751,13 @@ private fun ProfileChip(
     onDeleteClick: () -> Unit
 ) {
     val borderColor = if (isActive) {
-        CosmicGold
+        MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
     }
 
     val backgroundColor = if (isActive) {
-        CosmicGold.copy(alpha = 0.15f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
     } else {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     }
@@ -789,9 +775,9 @@ private fun ProfileChip(
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(backgroundColor)
-            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable { onClick() }
             .padding(
                 start = 12.dp,
@@ -807,7 +793,7 @@ private fun ProfileChip(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (isActive) {
-                    CosmicGold
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
@@ -844,10 +830,10 @@ private fun ChooseCityHint(isFa: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(CosmicGold.copy(alpha = 0.08f))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
             .border(
                 1.dp,
-                CosmicGold.copy(alpha = 0.35f),
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                 RoundedCornerShape(16.dp)
             )
             .padding(horizontal = 16.dp, vertical = 22.dp)
@@ -858,7 +844,7 @@ private fun ChooseCityHint(isFa: Boolean) {
             Icon(
                 Icons.Default.LocationOn,
                 contentDescription = null,
-                tint = CosmicGold,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(28.dp)
             )
 
@@ -872,7 +858,7 @@ private fun ChooseCityHint(isFa: Boolean) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = CosmicGold,
+                color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )
         }
@@ -887,29 +873,29 @@ private fun CalendarModeChip(
     modifier: Modifier = Modifier
 ) {
     val backgroundColor = if (selected) {
-        CosmicGold
+        MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
 
     val foregroundColor = if (selected) {
-        Color.Black
+        MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurface
     }
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(backgroundColor)
             .border(
                 width = 1.dp,
                 color = if (selected) {
-                    CosmicGold
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
                 },
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(16.dp)
             )
             .clickable { onClick() }
             .padding(vertical = 10.dp),
@@ -950,17 +936,57 @@ private fun NatalChartDisplay(
         mutableStateOf<Int?>(null)
     }
 
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("card_natal_chart_result"),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = CardDefaults.outlinedCardBorder()
+        contentPadding = PaddingValues(0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            // چرخ برج‌ها با طالع صاعد مشخص‌شده
+            AnimatedEntrance {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ZodiacWheel(
+                        modifier = Modifier.size(124.dp),
+                        selectedIndex = (
+                            ((res.ascendant.longitude % 360.0) + 360.0) % 360.0 / 30.0
+                            ).toInt().coerceIn(0, 11)
+                    )
+
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isFa) "زایچه نجومی" else "Natal Chart",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = (if (isFa) "طالع صاعد: " else "Ascendant: ") +
+                                res.ascendant.formattedDegree + " " +
+                                (if (isFa) res.ascendant.zodiacSignFa else res.ascendant.zodiacSignEn) +
+                                " " + res.ascendant.zodiacSymbol,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = res.cityName + " • " + res.localDateTimeStr,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -978,7 +1004,7 @@ private fun NatalChartDisplay(
                     },
                     degree = res.ascendant.formattedDegree,
                     symbol = res.ascendant.zodiacSymbol,
-                    color = CosmicGold,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -1033,7 +1059,7 @@ private fun NatalChartDisplay(
                     Icons.Default.Info,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = CosmicGold
+                    tint = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
@@ -1060,8 +1086,8 @@ private fun NatalChartDisplay(
                     res = res,
                     aspects = aspects,
                     onSurface = onSurface,
-                    gold = CosmicGold,
-                    purple = CosmicPurple,
+                    gold = MaterialTheme.colorScheme.primary,
+                    purple = MaterialTheme.colorScheme.secondary,
                     onPlanetClick = { index ->
                         if (index in res.planets.indices) {
                             selectedPlanetIndex = index
@@ -1096,7 +1122,7 @@ private fun NatalChartDisplay(
                         }",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicPurple
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
@@ -1114,12 +1140,12 @@ private fun NatalChartDisplay(
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
 
-            Divider(
+            HorizontalDivider(
                 modifier = Modifier.padding(vertical = 12.dp),
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
             )
@@ -1149,7 +1175,7 @@ private fun NatalChartDisplay(
             }
 
             if (aspects.isNotEmpty()) {
-                Divider(
+                HorizontalDivider(
                     modifier = Modifier.padding(vertical = 12.dp),
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                 )
@@ -1214,24 +1240,14 @@ private fun NatalChartDisplay(
                     Text(if (isFa) "کپی گزارش" else "Copy Report")
                 }
 
-                Button(
+                GradientButton(
+                    text = if (isFa) "اشتراک‌گذاری" else "Share",
                     onClick = onShare,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("share_natal_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CosmicGold,
-                        contentColor = Color.Black
-                    )
-                ) {
-                    Icon(
-                        Icons.Default.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isFa) "اشتراک‌گذاری" else "Share")
-                }
+                    icon = Icons.Default.Share
+                )
             }
         }
     }
@@ -1283,14 +1299,14 @@ private fun PlanetInterpretationDialog(
         "بیت (خانه خودش)",
         "شرف",
         "Domicile",
-        "Exaltation" -> Color(0xFF27AE60)
+        "Exaltation" -> Color(0xFF059669)
 
         "وبال",
         "هبوط",
         "Detriment",
-        "Fall" -> Color(0xFFE2574C)
+        "Fall" -> Color(0xFFDC2626)
 
-        else -> CosmicGold
+        else -> MaterialTheme.colorScheme.primary
     }
 
     AlertDialog(
@@ -1302,12 +1318,12 @@ private fun PlanetInterpretationDialog(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(CosmicGold.copy(alpha = 0.14f))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                         .border(
                             1.dp,
-                            CosmicGold.copy(alpha = 0.45f),
-                            RoundedCornerShape(12.dp)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            RoundedCornerShape(16.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1315,7 +1331,7 @@ private fun PlanetInterpretationDialog(
                         text = planet.symbol,
                         fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -1345,7 +1361,7 @@ private fun PlanetInterpretationDialog(
                 InterpretationSection(
                     title = if (isFa) "معنی این سیاره" else "Planet Meaning",
                     body = report.coreText,
-                    color = CosmicGold
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1367,7 +1383,7 @@ private fun PlanetInterpretationDialog(
                         "Planet in House ${planet.houseNumber}"
                     },
                     body = report.houseText,
-                    color = CosmicPurple
+                    color = MaterialTheme.colorScheme.secondary
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1392,7 +1408,7 @@ private fun PlanetInterpretationDialog(
                             "Retrograde Motion ℞"
                         },
                         body = retroText,
-                        color = Color(0xFF9B51E0)
+                        color = Color(0xFF7C3AED)
                     )
                 }
 
@@ -1417,7 +1433,7 @@ private fun PlanetInterpretationDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(
                                     MaterialTheme.colorScheme.surfaceVariant
                                         .copy(alpha = 0.45f)
@@ -1435,23 +1451,13 @@ private fun PlanetInterpretationDialog(
             }
         },
         confirmButton = {
-            Button(
+            GradientButton(
+                text = if (isFa) "کپی تفسیر" else "Copy",
                 onClick = {
                     onCopy(report.plainText)
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CosmicGold,
-                    contentColor = Color.Black
-                )
-            ) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (isFa) "کپی تفسیر" else "Copy")
-            }
+                icon = Icons.Default.ContentCopy
+            )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
@@ -1470,12 +1476,12 @@ private fun InterpretationSection(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(color.copy(alpha = 0.08f))
             .border(
                 1.dp,
                 color.copy(alpha = 0.3f),
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(16.dp)
             )
             .padding(11.dp)
     ) {
@@ -1510,12 +1516,12 @@ private fun NatalPillarCard(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(color.copy(alpha = 0.12f))
             .border(
                 1.dp,
                 color.copy(alpha = 0.4f),
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(16.dp)
             )
             .padding(8.dp),
         contentAlignment = Alignment.Center
@@ -1563,7 +1569,7 @@ private fun PlanetPositionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
             )
@@ -1580,7 +1586,7 @@ private fun PlanetPositionRow(
             Text(
                 text = planet.symbol,
                 fontSize = 18.sp,
-                color = CosmicGold,
+                color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold
             )
 
@@ -1625,7 +1631,7 @@ private fun PlanetPositionRow(
                 if (planet.isRetrograde) {
                     Text(
                         text = "℞",
-                        color = Color(0xFF9B51E0),
+                        color = Color(0xFF7C3AED),
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     )
@@ -1635,7 +1641,7 @@ private fun PlanetPositionRow(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(CosmicPurple.copy(alpha = 0.15f))
+                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -1646,7 +1652,7 @@ private fun PlanetPositionRow(
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 10.sp,
-                        color = CosmicPurple
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
 
@@ -1655,7 +1661,7 @@ private fun PlanetPositionRow(
                 Icon(
                     Icons.Default.Info,
                     contentDescription = null,
-                    tint = CosmicGold,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -1720,11 +1726,11 @@ private data class ChartAspect(
 
 private fun aspectColor(kind: AspectKind): Color = when (kind) {
     AspectKind.OPPOSITION,
-    AspectKind.SQUARE -> Color(0xFFE2574C)
+    AspectKind.SQUARE -> Color(0xFFDC2626)
 
-    AspectKind.TRINE -> Color(0xFF2F80ED)
-    AspectKind.SEXTILE -> Color(0xFF27AE60)
-    AspectKind.CONJUNCTION -> Color(0xFF9B51E0)
+    AspectKind.TRINE -> Color(0xFF2563EB)
+    AspectKind.SEXTILE -> Color(0xFF059669)
+    AspectKind.CONJUNCTION -> Color(0xFF7C3AED)
 }
 
 private fun computeAspects(
@@ -2450,7 +2456,7 @@ private fun formatNatalExport(
 
     return buildString {
         if (isFa) {
-            appendLine("✧ شناسنامه زایچه نجومی ✧")
+            appendLine("✧ ماورای من | شناسنامه زایچه نجومی ✧")
             appendLine(
                 "تاریخ و ساعت: ${res.localDateTimeStr}"
             )
@@ -2514,7 +2520,7 @@ private fun formatNatalExport(
                     }
             }
         } else {
-            appendLine("✧ Natal Chart Report ✧")
+            appendLine("✧ Mavaraye Man | Natal Chart Report ✧")
             appendLine(
                 "Date & Time: ${res.localDateTimeStr}"
             )

@@ -19,11 +19,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -36,10 +36,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,19 +55,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,8 +79,12 @@ import com.example.engine.AstroEventType
 import com.example.engine.JalaliCalendar
 import com.example.engine.TiamnesisCalendar
 import com.example.model.PlanetPosition
+import com.example.ui.components.CosmicBackground
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlyphBadge
+import com.example.ui.components.GradientButton
+import com.example.ui.components.SectionHeader
 import com.example.ui.theme.CosmicGold
-import com.example.ui.theme.CosmicPurple
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.HighFrequencySadGreen
 import com.example.ui.theme.LowFrequencyNahsRed
@@ -96,11 +95,27 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
 private const val DAY_MS = 86_400_000L
+
+/**
+ * رنگ‌های معنایی (سعد/نحس/هشدار) در حالت روشن تیره‌تر می‌شوند
+ * تا روی پس‌زمینه روشن هم خوانا بمانند.
+ */
+@Composable
+private fun adaptiveAccent(color: Color): Color {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    if (isDark) return color
+    return when (color) {
+        HighFrequencySadGreen -> Color(0xFF047857)
+        LowFrequencyNahsRed -> Color(0xFFDC2626)
+        NeutralMotaadelAmber -> Color(0xFFB45309)
+        ElementFire -> Color(0xFFC2410C)
+        else -> color
+    }
+}
 
 @Composable
 fun AstroCalendarScreen(
@@ -171,15 +186,18 @@ fun AstroCalendarScreen(
     val isToday = targetMillis == 0L
     val moment = snapshot.sky.nowMillis
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("astro_calendar_screen"),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 14.dp, end = 14.dp, top = 8.dp, bottom = 40.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        CosmicBackground(modifier = Modifier.matchParentSize())
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("astro_calendar_screen"),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 12.dp, bottom = 48.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
 
         // ۱) قهرمان صفحه: ماه زنده
         item {
@@ -324,6 +342,7 @@ fun AstroCalendarScreen(
             item {
                 SourceNote(isFa = isFa, isOnline = snapshot.isOnline)
             }
+            }
         }
     }
 }
@@ -397,8 +416,9 @@ private fun MoonHeroCard(
                 Brush.verticalGradient(
                     listOf(
                         Color(0xFF05030E),
-                        Color(0xFF140F2E),
-                        Color(0xFF241A46)
+                        Color(0xFF170F38),
+                        Color(0xFF2A1650),
+                        Color(0xFF101E42)
                     )
                 )
             )
@@ -697,7 +717,7 @@ private fun LiveStatusCard(
     val color: Color
 
     if (sky.isMoonInScorpio) {
-        color = LowFrequencyNahsRed
+        color = adaptiveAccent(LowFrequencyNahsRed)
 
         headline = if (isFa) "الان قمر در عقرب هستیم ♏" else "Moon is in Scorpio now ♏"
 
@@ -714,7 +734,7 @@ private fun LiveStatusCard(
             "Traditionally this is not a good window to start something important."
         }
     } else {
-        color = HighFrequencySadGreen
+        color = adaptiveAccent(HighFrequencySadGreen)
 
         val nextPhase = nextEventOf(
             data,
@@ -761,13 +781,13 @@ private fun LiveStatusCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(
                 Brush.horizontalGradient(
                     listOf(color.copy(alpha = 0.16f), color.copy(alpha = 0.05f))
                 )
             )
-            .border(1.2.dp, color.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+            .border(1.2.dp, color.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
             .padding(16.dp)
             .testTag("live_status_card")
     ) {
@@ -810,7 +830,7 @@ private fun LiveStatusCard(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
-                    color = CosmicGold
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -837,9 +857,9 @@ private fun CountdownStrip(
     newMoon?.let {
         items.add(
             Triple(
-                if (isFa) "🌑  ماه نو" else "🌑  New Moon",
+                if (isFa) "☾  ماه نو" else "☾  New Moon",
                 humanGap(it.millis - momentMillis, isFa),
-                CosmicPurple
+                MaterialTheme.colorScheme.secondary
             )
         )
     }
@@ -847,9 +867,9 @@ private fun CountdownStrip(
     fullMoon?.let {
         items.add(
             Triple(
-                if (isFa) "🌕  ماه کامل" else "🌕  Full Moon",
+                if (isFa) "○  ماه کامل" else "○  Full Moon",
                 humanGap(it.millis - momentMillis, isFa),
-                CosmicGold
+                MaterialTheme.colorScheme.primary
             )
         )
     }
@@ -859,7 +879,7 @@ private fun CountdownStrip(
             Triple(
                 if (isFa) "♏  قمر در عقرب" else "♏  Moon in Scorpio",
                 humanGap(scorpio - momentMillis, isFa),
-                LowFrequencyNahsRed
+                adaptiveAccent(LowFrequencyNahsRed)
             )
         )
     } else if (data.sky.scorpioEndMillis != null) {
@@ -867,7 +887,7 @@ private fun CountdownStrip(
             Triple(
                 if (isFa) "♏  پایان قمر در عقرب" else "♏  Scorpio ends",
                 humanGap(data.sky.scorpioEndMillis!! - momentMillis, isFa),
-                HighFrequencySadGreen
+                adaptiveAccent(HighFrequencySadGreen)
             )
         )
     }
@@ -877,21 +897,18 @@ private fun CountdownStrip(
             Triple(
                 if (isFa) "☽  تغییر برج ماه" else "☽  Moon changes sign",
                 humanGap(signChange - momentMillis, isFa),
-                StarlightCyan
+                MaterialTheme.colorScheme.tertiary
             )
         )
     }
 
     if (items.isEmpty()) return
 
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("countdown_strip"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
+        contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
@@ -973,13 +990,11 @@ private fun DateJumpCard(
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("date_jump_card"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder()
+        contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
 
@@ -994,7 +1009,7 @@ private fun DateJumpCard(
                     Icon(
                         imageVector = Icons.Default.Today,
                         contentDescription = null,
-                        tint = CosmicGold,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
 
@@ -1004,7 +1019,7 @@ private fun DateJumpCard(
                         text = if (isFa) "رفتن به یک تاریخ دلخواه" else "Jump to a date",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicGold
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -1031,7 +1046,7 @@ private fun DateJumpCard(
                             "Viewing: " + formatDateOnly(momentMillis, false)
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = StarlightCyan,
+                        color = MaterialTheme.colorScheme.tertiary,
                         fontSize = 11.sp
                     )
 
@@ -1055,7 +1070,7 @@ private fun DateJumpCard(
                         onClick = { isJalaliMode = true },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (isJalaliMode) CosmicGold.copy(alpha = 0.18f) else Color.Transparent
+                            containerColor = if (isJalaliMode) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                         )
                     ) {
                         Text(
@@ -1071,7 +1086,7 @@ private fun DateJumpCard(
                         onClick = { isJalaliMode = false },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (!isJalaliMode) CosmicGold.copy(alpha = 0.18f) else Color.Transparent
+                            containerColor = if (!isJalaliMode) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                         )
                     ) {
                         Text(
@@ -1123,14 +1138,16 @@ private fun DateJumpCard(
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = LowFrequencyNahsRed,
+                        color = adaptiveAccent(LowFrequencyNahsRed),
                         fontSize = 11.sp
                     )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Button(
+                GradientButton(
+                    text = if (isFa) "برو به این تاریخ" else "Go to this date",
+                    icon = Icons.Default.Today,
                     onClick = {
                         val y = normalizeDigits(yearText).toIntOrNull()
                         val m = normalizeDigits(monthText).toIntOrNull()
@@ -1138,7 +1155,7 @@ private fun DateJumpCard(
 
                         if (y == null || m == null || d == null) {
                             errorMessage = if (isFa) "عددها را کامل وارد کن" else "Please fill all fields"
-                            return@Button
+                            return@GradientButton
                         }
 
                         val target: Triple<Int, Int, Int>? = if (isJalaliMode) {
@@ -1164,7 +1181,7 @@ private fun DateJumpCard(
 
                         if (target == null) {
                             errorMessage = if (isFa) "این تاریخ معتبر نیست" else "Invalid date"
-                            return@Button
+                            return@GradientButton
                         }
 
                         val picked = Calendar.getInstance()
@@ -1176,17 +1193,8 @@ private fun DateJumpCard(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("go_to_date_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CosmicGold,
-                        contentColor = Color.Black
-                    )
-                ) {
-                    Text(
-                        text = if (isFa) "برو به این تاریخ" else "Go to this date",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                        .testTag("go_to_date_button")
+                )
 
                 Spacer(modifier = Modifier.height(6.dp))
 
@@ -1224,22 +1232,18 @@ private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
         )
     }
 
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("day_energy_card"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = CosmicPurple.copy(alpha = 0.08f)
-        ),
-        border = CardDefaults.outlinedCardBorder()
+        contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = CosmicPurple,
+                    tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(20.dp)
                 )
 
@@ -1249,7 +1253,7 @@ private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
                     text = if (isFa) "انرژی این روز" else "Energy of this day",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = CosmicPurple
+                    color = MaterialTheme.colorScheme.secondary
                 )
             }
 
@@ -1266,7 +1270,7 @@ private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
             InfoLine(
                 label = if (isFa) "خدایان روز" else "Gods of the day",
                 value = info.dailyEntity,
-                color = CosmicGold
+                color = MaterialTheme.colorScheme.primary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1274,7 +1278,7 @@ private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
             InfoLine(
                 label = if (isFa) "ماه شمسی" else "Solar month",
                 value = info.monthName,
-                color = StarlightCyan
+                color = MaterialTheme.colorScheme.tertiary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1282,7 +1286,7 @@ private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
             InfoLine(
                 label = if (isFa) "خدای ماه" else "God of the month",
                 value = info.monthlyEntity.god + "  (" + info.monthlyEntity.planet + ")",
-                color = ElementFire
+                color = adaptiveAccent(ElementFire)
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1290,7 +1294,7 @@ private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
             InfoLine(
                 label = if (isFa) "انرژی ماه" else "Monthly energy",
                 value = info.monthlyEntity.energy,
-                color = HighFrequencySadGreen
+                color = adaptiveAccent(HighFrequencySadGreen)
             )
         }
     }
@@ -1323,14 +1327,14 @@ private fun DayHeader(isFa: Boolean, dayMillis: Long, baseMillis: Long) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .background(CosmicGold.copy(alpha = 0.16f))
+                .background(MaterialTheme.colorScheme.primaryContainer)
                 .padding(horizontal = 9.dp, vertical = 4.dp)
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = CosmicGold,
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 10.sp
             )
         }
@@ -1350,15 +1354,15 @@ private fun DayHeader(isFa: Boolean, dayMillis: Long, baseMillis: Long) {
 @Composable
 private fun EventCard(event: AstroEvent, isFa: Boolean) {
     val color = when (event.type) {
-        AstroEventType.MOON_SCORPIO_START -> LowFrequencyNahsRed
-        AstroEventType.MOON_SCORPIO_END -> HighFrequencySadGreen
-        AstroEventType.FULL_MOON -> CosmicGold
-        AstroEventType.NEW_MOON -> CosmicPurple
+        AstroEventType.MOON_SCORPIO_START -> adaptiveAccent(LowFrequencyNahsRed)
+        AstroEventType.MOON_SCORPIO_END -> adaptiveAccent(HighFrequencySadGreen)
+        AstroEventType.FULL_MOON -> MaterialTheme.colorScheme.primary
+        AstroEventType.NEW_MOON -> MaterialTheme.colorScheme.secondary
         AstroEventType.FIRST_QUARTER,
-        AstroEventType.LAST_QUARTER -> StarlightCyan
-        AstroEventType.RETRO_START -> NeutralMotaadelAmber
-        AstroEventType.RETRO_END -> HighFrequencySadGreen
-        AstroEventType.PLANET_SIGN -> ElementFire
+        AstroEventType.LAST_QUARTER -> MaterialTheme.colorScheme.tertiary
+        AstroEventType.RETRO_START -> adaptiveAccent(NeutralMotaadelAmber)
+        AstroEventType.RETRO_END -> adaptiveAccent(HighFrequencySadGreen)
+        AstroEventType.PLANET_SIGN -> adaptiveAccent(ElementFire)
         AstroEventType.MOON_SIGN -> MaterialTheme.colorScheme.primary
     }
 
@@ -1369,7 +1373,7 @@ private fun EventCard(event: AstroEvent, isFa: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(
                 if (isBig) {
                     Brush.horizontalGradient(
@@ -1378,8 +1382,8 @@ private fun EventCard(event: AstroEvent, isFa: Boolean) {
                 } else {
                     Brush.horizontalGradient(
                         listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surface
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                         )
                     )
                 }
@@ -1387,21 +1391,16 @@ private fun EventCard(event: AstroEvent, isFa: Boolean) {
             .border(
                 if (isBig) 1.2.dp else 1.dp,
                 color.copy(alpha = if (isBig) 0.5f else 0.22f),
-                RoundedCornerShape(16.dp)
+                RoundedCornerShape(20.dp)
             )
             .padding(horizontal = 13.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Box(
-                modifier = Modifier
-                    .size(if (isBig) 48.dp else 42.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.16f))
-                    .border(1.dp, color.copy(alpha = 0.45f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = event.symbol, fontSize = if (isBig) 22.sp else 18.sp)
-            }
+            GlyphBadge(
+                glyph = event.symbol,
+                color = color,
+                size = if (isBig) 50.dp else 44.dp
+            )
 
             Spacer(modifier = Modifier.width(12.dp))
 
@@ -1440,7 +1439,7 @@ private fun EventCard(event: AstroEvent, isFa: Boolean) {
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = CosmicGold
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -1452,7 +1451,7 @@ private fun EmptyEventsCard(isFa: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
             .padding(18.dp),
         contentAlignment = Alignment.Center
@@ -1520,7 +1519,7 @@ private fun DataSourceCard(
     isOnline: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
-    val color = if (isOnline) HighFrequencySadGreen else NeutralMotaadelAmber
+    val color = if (isOnline) adaptiveAccent(HighFrequencySadGreen) else adaptiveAccent(NeutralMotaadelAmber)
 
     Box(
         modifier = Modifier
@@ -1569,8 +1568,8 @@ private fun DataSourceCard(
                 onCheckedChange = onToggle,
                 modifier = Modifier.testTag("online_switch"),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.Black,
-                    checkedTrackColor = CosmicGold
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary
                 )
             )
         }
@@ -1587,20 +1586,18 @@ private fun MoonDetailCard(
     ageDays: Double,
     signEndMillis: Long?
 ) {
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("moon_card"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder()
+        contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = if (isFa) "جزئیات ماه" else "Moon details",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = StarlightCyan
+                color = MaterialTheme.colorScheme.tertiary
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1610,7 +1607,7 @@ private fun MoonDetailCard(
                 value = "${moon.zodiacSymbol} " +
                     (if (isFa) moon.zodiacSignFa else moon.zodiacSignEn) +
                     "  " + AstroCalendarEngine.formatDegree(moon.longitude),
-                color = CosmicPurple
+                color = MaterialTheme.colorScheme.secondary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1618,7 +1615,7 @@ private fun MoonDetailCard(
             InfoLine(
                 label = if (isFa) "برج ماه (صورت فلکی)" else "Moon sign (sidereal)",
                 value = siderealSign,
-                color = StarlightCyan
+                color = MaterialTheme.colorScheme.tertiary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1630,7 +1627,7 @@ private fun MoonDetailCard(
                 } else {
                     "Mansion $mansionNumber: $mansionName"
                 },
-                color = CosmicGold
+                color = MaterialTheme.colorScheme.primary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -1642,7 +1639,7 @@ private fun MoonDetailCard(
                 } else {
                     String.format(Locale.US, "%.1f", ageDays) + " days"
                 },
-                color = ElementFire
+                color = adaptiveAccent(ElementFire)
             )
 
             if (signEndMillis != null) {
@@ -1651,7 +1648,7 @@ private fun MoonDetailCard(
                 InfoLine(
                     label = if (isFa) "خروج از این برج" else "Leaves this sign",
                     value = formatDateTime(signEndMillis, isFa),
-                    color = HighFrequencySadGreen
+                    color = adaptiveAccent(HighFrequencySadGreen)
                 )
             }
         }
@@ -1685,20 +1682,18 @@ private fun InfoLine(label: String, value: String, color: Color) {
 
 @Composable
 private fun PlanetsCard(isFa: Boolean, planets: List<PlanetPosition>) {
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("today_planets_card"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder()
+        contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = if (isFa) "موقعیت کواکب در این لحظه" else "Planetary positions",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = CosmicGold
+                color = MaterialTheme.colorScheme.primary
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -1719,7 +1714,7 @@ private fun PlanetsCard(isFa: Boolean, planets: List<PlanetPosition>) {
                             text = planet.symbol,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            color = CosmicGold
+                            color = MaterialTheme.colorScheme.primary
                         )
 
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1736,7 +1731,7 @@ private fun PlanetsCard(isFa: Boolean, planets: List<PlanetPosition>) {
                                 text = "℞",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = CosmicPurple
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
@@ -1757,7 +1752,7 @@ private fun PlanetsCard(isFa: Boolean, planets: List<PlanetPosition>) {
 
 @Composable
 private fun RetrogradeCard(isFa: Boolean, retrogrades: List<PlanetPosition>) {
-    val color = if (retrogrades.isEmpty()) HighFrequencySadGreen else NeutralMotaadelAmber
+    val color = if (retrogrades.isEmpty()) adaptiveAccent(HighFrequencySadGreen) else adaptiveAccent(NeutralMotaadelAmber)
 
     Box(
         modifier = Modifier
@@ -1842,15 +1837,15 @@ private fun WarningBanner(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(NeutralMotaadelAmber.copy(alpha = 0.12f))
-            .border(1.dp, NeutralMotaadelAmber.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .background(adaptiveAccent(NeutralMotaadelAmber).copy(alpha = 0.12f))
+            .border(1.dp, adaptiveAccent(NeutralMotaadelAmber).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
             .padding(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = Icons.Default.Warning,
                 contentDescription = null,
-                tint = NeutralMotaadelAmber,
+                tint = adaptiveAccent(NeutralMotaadelAmber),
                 modifier = Modifier.size(18.dp)
             )
 
@@ -1871,26 +1866,11 @@ private fun SectionTitle(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector
 ) {
-    Row(
-        modifier = Modifier.padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = CosmicGold,
-            modifier = Modifier.size(20.dp)
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = CosmicGold
-        )
-    }
+    SectionHeader(
+        title = text,
+        icon = icon,
+        modifier = Modifier.padding(top = 8.dp)
+    )
 }
 
 @Composable
@@ -1904,9 +1884,17 @@ private fun LoadingView(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        CosmicBackground(modifier = Modifier.matchParentSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (errorText == null) {
-                CircularProgressIndicator(color = CosmicGold)
+                GlyphBadge(
+                    glyph = "☽",
+                    color = MaterialTheme.colorScheme.primary,
+                    size = 64.dp
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -1925,7 +1913,7 @@ private fun LoadingView(
                 Text(
                     text = errorText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = LowFrequencyNahsRed,
+                    color = adaptiveAccent(LowFrequencyNahsRed),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 32.dp)
                 )

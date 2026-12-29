@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,17 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.GeoCity
 import com.example.data.GeoCityService
-import com.example.ui.theme.CosmicGold
+import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.GlassCard
+import com.example.ui.components.SectionHeader
 import com.example.viewmodel.CosmicViewModel
 
 /**
@@ -120,30 +119,22 @@ fun OnlineCitySearchCard(
         }
     }
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("card_city_online"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder()
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isFa) "۳. شهر محل تولد (آنلاین)" else "3. Birth City (online)",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+    AnimatedEntrance(modifier = modifier) {
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("card_city_online"),
+            contentPadding = PaddingValues(14.dp)
+        ) {
+            SectionHeader(
+                title = if (isFa) "۳. شهر محل تولد (آنلاین)" else "3. Birth City (online)",
+                subtitle = if (isFa) {
+                    "شهر را جستجو کنید تا مختصات و ساعت رسمی آن گرفته شود"
+                } else {
+                    "Search a city to load its coordinates and time zone"
+                },
+                icon = Icons.Default.LocationOn
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -152,8 +143,8 @@ fun OnlineCitySearchCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
                         .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     Row(
@@ -165,7 +156,7 @@ fun OnlineCitySearchCard(
                             text = geo.displayName,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = CosmicGold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.weight(1f)
                         )
                         selectedCity?.let { city ->
@@ -198,7 +189,7 @@ fun OnlineCitySearchCard(
                 onValueChange = { query = it },
                 label = { Text(if (isFa) "نام شهر (فارسی یا انگلیسی)" else "City name") },
                 singleLine = true,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 leadingIcon = {
                     Icon(
@@ -213,7 +204,7 @@ fun OnlineCitySearchCard(
                         isLoading -> CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = CosmicGold
+                            color = MaterialTheme.colorScheme.primary
                         )
                         query.isNotEmpty() -> IconButton(onClick = { query = "" }) {
                             Icon(
@@ -244,28 +235,26 @@ fun OnlineCitySearchCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    results.forEach { geo ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                )
-                                .clickable {
+                    results.forEachIndexed { index, geo ->
+                        AnimatedEntrance(
+                            delayMillis = (index * 40).coerceAtMost(320),
+                            modifier = Modifier.padding(vertical = 3.dp)
+                        ) {
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
                                     viewModel.pickGeoCity(geo)
                                     query = ""
                                     results = emptyList()
                                     message = null
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Column {
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
                                 Text(
                                     text = geo.displayName,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = geo.timezoneId,

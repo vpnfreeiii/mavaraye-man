@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,8 +27,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,17 +41,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CalculationHistoryItem
-import com.example.ui.theme.CosmicGold
-import com.example.ui.theme.CosmicPurple
+import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.CosmicBackground
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlyphBadge
+import com.example.ui.components.SectionHeader
 import com.example.viewmodel.CosmicViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -88,134 +92,148 @@ fun HistoryScreen(
         else -> historyItems
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        // Top Header
-        Row(
+    Box(modifier = modifier.fillMaxSize()) {
+        CosmicBackground(modifier = Modifier.matchParentSize())
+
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.History,
-                    contentDescription = null,
-                    tint = CosmicGold,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (isFa) "تاریخچه محاسبات (${historyItems.size})" else "History (${historyItems.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            if (historyItems.isNotEmpty()) {
-                IconButton(
-                    onClick = { showClearDialog = true },
-                    modifier = Modifier.testTag("clear_history_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteSweep,
-                        contentDescription = "Clear All",
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        }
-
-        // Filter chips
-        if (historyItems.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                HistoryFilterChip(
-                    label = (if (isFa) "همه" else "All") + " (${historyItems.size})",
-                    selected = activeFilter == FILTER_ALL,
-                    onClick = { activeFilter = FILTER_ALL }
+                SectionHeader(
+                    title = if (isFa) {
+                        "تاریخچه محاسبات (${historyItems.size})"
+                    } else {
+                        "History (${historyItems.size})"
+                    },
+                    subtitle = if (isFa) {
+                        "همه نتیجه‌ها فقط روی همین گوشی ذخیره می‌شوند"
+                    } else {
+                        "Every result stays only on this phone"
+                    },
+                    icon = Icons.Default.History,
+                    modifier = Modifier.weight(1f)
                 )
-                HistoryFilterChip(
-                    label = (if (isFa) "ابجد" else "Abjad") + " ($abjadCount)",
-                    selected = activeFilter == FILTER_ABJAD,
-                    onClick = { activeFilter = FILTER_ABJAD }
-                )
-                HistoryFilterChip(
-                    label = (if (isFa) "زایچه" else "Natal") + " ($natalCount)",
-                    selected = activeFilter == FILTER_NATAL,
-                    onClick = { activeFilter = FILTER_NATAL }
-                )
-                HistoryFilterChip(
-                    label = (if (isFa) "سازگاری" else "Match") + " ($compatCount)",
-                    selected = activeFilter == FILTER_COMPAT,
-                    onClick = { activeFilter = FILTER_COMPAT }
-                )
+
+                if (historyItems.isNotEmpty()) {
+                    IconButton(
+                        onClick = { showClearDialog = true },
+                        modifier = Modifier.testTag("clear_history_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteSweep,
+                            contentDescription = "Clear All",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             }
-        }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        if (visibleItems.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "✧",
-                        fontSize = 36.sp,
-                        color = CosmicGold.copy(alpha = 0.5f)
+            if (historyItems.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HistoryFilterChip(
+                        label = (if (isFa) "همه" else "All") + " (${historyItems.size})",
+                        selected = activeFilter == FILTER_ALL,
+                        onClick = { activeFilter = FILTER_ALL }
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (historyItems.isEmpty()) {
-                            if (isFa) "تاریخچه‌ای ثبت نشده است" else "No history items yet"
-                        } else {
-                            if (isFa) "در این دسته چیزی ثبت نشده" else "Nothing in this category"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    HistoryFilterChip(
+                        label = (if (isFa) "ابجد" else "Abjad") + " ($abjadCount)",
+                        selected = activeFilter == FILTER_ABJAD,
+                        onClick = { activeFilter = FILTER_ABJAD }
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isFa)
-                            "نتیجه هر محاسبه، چند لحظه بعد از پایان تایپ، به صورت کاملاً محلی و آفلاین اینجا ذخیره می‌شود."
-                        else
-                            "Each result is saved here locally, shortly after you stop typing.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        fontSize = 12.sp
+                    HistoryFilterChip(
+                        label = (if (isFa) "زایچه" else "Natal") + " ($natalCount)",
+                        selected = activeFilter == FILTER_NATAL,
+                        onClick = { activeFilter = FILTER_NATAL }
+                    )
+                    HistoryFilterChip(
+                        label = (if (isFa) "سازگاری" else "Match") + " ($compatCount)",
+                        selected = activeFilter == FILTER_COMPAT,
+                        onClick = { activeFilter = FILTER_COMPAT }
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(visibleItems, key = { it.id }) { item ->
-                    HistoryItemCard(
-                        item = item,
-                        isFa = isFa,
-                        onCopy = {
-                            clipboardManager.setText(AnnotatedString(item.formattedResult))
-                            Toast.makeText(context, if (isFa) "کپی شد" else "Copied", Toast.LENGTH_SHORT).show()
-                        },
-                        onDelete = {
-                            viewModel.deleteHistoryItem(item.id)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (visibleItems.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedEntrance {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            GlyphBadge(
+                                glyph = "✦",
+                                color = MaterialTheme.colorScheme.primary,
+                                size = 72.dp
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = if (historyItems.isEmpty()) {
+                                    if (isFa) "تاریخچه‌ای ثبت نشده است" else "No history items yet"
+                                } else {
+                                    if (isFa) "در این دسته چیزی ثبت نشده" else "Nothing in this category"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (isFa)
+                                    "نتیجه هر محاسبه، چند لحظه بعد از پایان تایپ، به صورت کاملاً محلی و آفلاین اینجا ذخیره می‌شود."
+                                else
+                                    "Each result is saved here locally, shortly after you stop typing.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                textAlign = TextAlign.Center
+                            )
                         }
-                    )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    itemsIndexed(visibleItems, key = { _, item -> item.id }) { index, item ->
+                        AnimatedEntrance(delayMillis = (index * 45).coerceAtMost(360)) {
+                            HistoryItemCard(
+                                item = item,
+                                isFa = isFa,
+                                onCopy = {
+                                    clipboardManager.setText(AnnotatedString(item.formattedResult))
+                                    Toast.makeText(
+                                        context,
+                                        if (isFa) "کپی شد" else "Copied",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                onDelete = {
+                                    viewModel.deleteHistoryItem(item.id)
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -258,15 +276,37 @@ private fun HistoryFilterChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val bg = if (selected) CosmicGold else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    val fg = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface
+    val brush = if (selected) {
+        Brush.horizontalGradient(
+            listOf(
+                MaterialTheme.colorScheme.primary,
+                MaterialTheme.colorScheme.secondary
+            )
+        )
+    } else {
+        Brush.horizontalGradient(
+            listOf(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            )
+        )
+    }
+    val fg = if (selected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(bg)
+            .background(brush)
             .border(
                 1.dp,
-                if (selected) CosmicGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                if (selected) {
+                    Color.Transparent
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                },
                 RoundedCornerShape(20.dp)
             )
             .clickable { onClick() }
@@ -300,107 +340,117 @@ private fun HistoryItemCard(
         sdf.format(Date(item.timestamp))
     }
 
-    Card(
+    val typeContainer = when (item.type) {
+        "NATAL" -> MaterialTheme.colorScheme.secondaryContainer
+        "COMPATIBILITY" -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val typeContent = when (item.type) {
+        "NATAL" -> MaterialTheme.colorScheme.onSecondaryContainer
+        "COMPATIBILITY" -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder()
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(CosmicGold.copy(alpha = 0.15f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = typeLabel(item.type, isFa),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 9.sp,
-                                color = CosmicGold,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(typeContainer)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
                         Text(
-                            text = item.primaryTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = typeLabel(item.type, isFa),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.sp,
+                            color = typeContent,
+                            fontWeight = FontWeight.Bold
                         )
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = item.secondaryTitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CosmicGold,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CosmicPurple.copy(alpha = 0.15f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = item.valueLabel,
-                        style = MaterialTheme.typography.labelSmall,
+                        text = item.primaryTitle,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicPurple
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = item.secondaryTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-            Text(
-                text = item.formattedResult,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                maxLines = 4,
-                lineHeight = 16.sp
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
             ) {
                 Text(
-                    text = dateStr,
+                    text = item.valueLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    fontSize = 10.sp
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
+            }
+        }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onCopy, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = "Copy",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = item.formattedResult,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp,
+            maxLines = 4,
+            lineHeight = 16.sp
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = dateStr,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                fontSize = 10.sp
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = onCopy, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = "Copy",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }

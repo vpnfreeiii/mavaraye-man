@@ -336,7 +336,7 @@ object AstroCalendarEngine {
             "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"
         )
 
-        val symbols = listOf("🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘")
+        val symbols = listOf("●", "☾", "◐", "☽", "○", "☾", "◑", "☽")
 
         val illumination = ((1.0 - cos(Math.toRadians(elongation))) / 2.0 * 100.0)
             .roundToInt()
@@ -763,10 +763,10 @@ object AstroCalendarEngine {
         }
 
         val symbol = when (type) {
-            AstroEventType.NEW_MOON -> "🌑"
-            AstroEventType.FIRST_QUARTER -> "🌓"
-            AstroEventType.FULL_MOON -> "🌕"
-            else -> "🌗"
+            AstroEventType.NEW_MOON -> "●"
+            AstroEventType.FIRST_QUARTER -> "◐"
+            AstroEventType.FULL_MOON -> "○"
+            else -> "◑"
         }
 
         val simpleFa = when (type) {

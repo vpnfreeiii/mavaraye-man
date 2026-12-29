@@ -9,19 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Tab
@@ -43,10 +38,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.engine.TiamnesisCalendar
-import com.example.ui.theme.CosmicDarkSurfaceVariant
-import com.example.ui.theme.CosmicGold
-import com.example.ui.theme.CosmicPurple
-import com.example.ui.theme.StarlightCyan
+import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.GlassCard
+import com.example.ui.components.SectionHeader
 
 @Composable
 fun TiamnesisCalendarCard(
@@ -113,18 +107,12 @@ fun TiamnesisCalendarCard(
         if (isPersian) "خدایان حاکم بر روز:" else "Ruling Gods of the Day:"
     }
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("tiamnesis_calendar_card"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder()
-    ) {
-        Column(
+    AnimatedEntrance(modifier = modifier) {
+        GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .testTag("tiamnesis_calendar_card"),
+            contentPadding = PaddingValues(16.dp)
         ) {
             // Header without redundant button
             Row(
@@ -132,54 +120,28 @@ fun TiamnesisCalendarCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(CosmicGold.copy(alpha = 0.15f))
-                            .border(1.dp, CosmicGold.copy(alpha = 0.4f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = null,
-                            tint = CosmicGold,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = if (isPersian) "تقویم اساطیری تیامنسیس" else "Tiamnesis Esoteric Calendar",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = CosmicGold
-                        )
-                        Text(
-                            text = if (isPersian)
-                                "${todayInfo.jalaliDay} ${todayInfo.monthName} ${todayInfo.jalaliYear} جلالی"
-                            else
-                                "${todayInfo.jalaliDay} ${todayInfo.monthName} ${todayInfo.jalaliYear} Solar",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
+                SectionHeader(
+                    title = if (isPersian) "تقویم اساطیری تیامنسیس" else "Tiamnesis Esoteric Calendar",
+                    subtitle = if (isPersian)
+                        "${todayInfo.jalaliDay} ${todayInfo.monthName} ${todayInfo.jalaliYear} جلالی"
+                    else
+                        "${todayInfo.jalaliDay} ${todayInfo.monthName} ${todayInfo.jalaliYear} Solar",
+                    icon = Icons.Default.CalendarMonth,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(CosmicPurple.copy(alpha = 0.15f))
-                        .border(1.dp, CosmicPurple.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f))
+                        .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = todayInfo.dayOfWeekName,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicPurple
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
@@ -190,7 +152,7 @@ fun TiamnesisCalendarCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.linearGradient(
                             listOf(
@@ -199,7 +161,7 @@ fun TiamnesisCalendarCard(
                             )
                         )
                     )
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .padding(14.dp)
             ) {
                 Column {
@@ -236,7 +198,7 @@ fun TiamnesisCalendarCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.linearGradient(
                             listOf(
@@ -245,7 +207,7 @@ fun TiamnesisCalendarCard(
                             )
                         )
                     )
-                    .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .padding(14.dp)
             ) {
                 Column {
@@ -263,7 +225,7 @@ fun TiamnesisCalendarCard(
                             "Ruling God: ${todayInfo.monthlyEntity.god} | Planet: ${todayInfo.monthlyEntity.planet}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicPurple
+                        color = MaterialTheme.colorScheme.secondary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -279,28 +241,14 @@ fun TiamnesisCalendarCard(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
             Spacer(modifier = Modifier.height(12.dp))
 
             // 3. Date Converter Tool Header (No Redundant Refresh Button)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.SwapHoriz,
-                    contentDescription = null,
-                    tint = CosmicGold,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isPersian) "ابزار تبدیل تاریخ و طالع اساطیری" else "Esoteric Date & Alignment Converter",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = CosmicGold
-                )
-            }
+            SectionHeader(
+                title = if (isPersian) "ابزار تبدیل تاریخ و طالع اساطیری" else "Esoteric Date & Alignment Converter",
+                icon = Icons.Default.SwapHoriz
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -308,7 +256,7 @@ fun TiamnesisCalendarCard(
                 selectedTabIndex = converterTab,
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                 contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.clip(RoundedCornerShape(14.dp))
             ) {
                 Tab(
                     selected = converterTab == 0,
@@ -349,7 +297,7 @@ fun TiamnesisCalendarCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = gMonth,
@@ -358,7 +306,7 @@ fun TiamnesisCalendarCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = gDay,
@@ -367,7 +315,7 @@ fun TiamnesisCalendarCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                 } else {
                     OutlinedTextField(
@@ -377,7 +325,7 @@ fun TiamnesisCalendarCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = jMonth,
@@ -386,7 +334,7 @@ fun TiamnesisCalendarCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = jDay,
@@ -395,7 +343,7 @@ fun TiamnesisCalendarCard(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
                 }
             }
@@ -454,21 +402,21 @@ fun TiamnesisCalendarCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(CosmicPurple.copy(alpha = 0.18f))
-                                .border(1.dp, CosmicPurple.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f))
+                                .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = convertedResult.dayOfWeekName,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = CosmicPurple
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-                    Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
@@ -478,7 +426,7 @@ fun TiamnesisCalendarCard(
                             "Ruling God: ${convertedResult.monthlyEntity.god} | Planet: ${convertedResult.monthlyEntity.planet}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = CosmicPurple
+                        color = MaterialTheme.colorScheme.secondary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -499,7 +447,7 @@ fun TiamnesisCalendarCard(
                         Text(
                             text = "$convertedDailyLabel ",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = CosmicGold,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -514,3 +462,4 @@ fun TiamnesisCalendarCard(
         }
     }
 }
+

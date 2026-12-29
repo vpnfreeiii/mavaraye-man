@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Rule
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,8 +39,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.CosmicGold
-import com.example.ui.theme.CosmicPurple
+import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.CosmicBackground
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlyphBadge
+import com.example.ui.components.SectionHeader
 import com.example.viewmodel.AppNavDestination
 import com.example.viewmodel.CosmicViewModel
 
@@ -60,12 +60,15 @@ fun SettingsScreen(
         viewModel.navigateTo(AppNavDestination.CALCULATOR)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(16.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        CosmicBackground(modifier = Modifier.matchParentSize())
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(16.dp)
+        ) {
         // Top Header
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -81,11 +84,11 @@ fun SettingsScreen(
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isFa) "تنظیمات و قواعد محاسباتی" else "Settings & Esoteric Rules",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+            Spacer(modifier = Modifier.width(4.dp))
+            SectionHeader(
+                title = if (isFa) "تنظیمات و قواعد محاسباتی" else "Settings & Esoteric Rules",
+                subtitle = if (isFa) "زبان، ظاهر و قواعد علوم غریبه" else "Language, look and esoteric rules",
+                modifier = Modifier.weight(1f)
             )
         }
 
@@ -97,13 +100,12 @@ fun SettingsScreen(
             icon = Icons.Default.BrightnessMedium
         )
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = CardDefaults.outlinedCardBorder()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        AnimatedEntrance {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                 // Persian / English Switch
                 SettingsToggleRow(
                     title = if (isFa) "زبان فارسی (RTL)" else "Persian Language (RTL)",
@@ -113,7 +115,7 @@ fun SettingsScreen(
                     testTag = "switch_language"
                 )
 
-                Divider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
                 // Dark / Light Theme
                 SettingsToggleRow(
@@ -123,6 +125,7 @@ fun SettingsScreen(
                     onCheckedChange = { viewModel.toggleDarkMode() },
                     testTag = "switch_dark_mode"
                 )
+                }
             }
         }
 
@@ -134,13 +137,12 @@ fun SettingsScreen(
             icon = Icons.Default.Rule
         )
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = CardDefaults.outlinedCardBorder()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        AnimatedEntrance {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                 // Tashdid rule
                 SettingsToggleRow(
                     title = if (isFa) "محاسبه تشدید به عنوان دو حرف" else "Count Tashdid as Two Letters",
@@ -153,7 +155,7 @@ fun SettingsScreen(
                     testTag = "switch_tashdid"
                 )
 
-                Divider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
                 // Hamza rule
                 SettingsToggleRow(
@@ -166,6 +168,7 @@ fun SettingsScreen(
                     onCheckedChange = { viewModel.updateHamzaRule(it) },
                     testTag = "switch_hamza"
                 )
+                }
             }
         }
 
@@ -181,8 +184,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .border(1.dp, CosmicGold.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                 .padding(16.dp)
         ) {
             Column {
@@ -216,29 +219,17 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        }
     }
 }
 
 @Composable
 private fun SettingsSectionTitle(title: String, icon: ImageVector) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    SectionHeader(
+        title = title,
+        icon = icon,
         modifier = Modifier.padding(bottom = 8.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = CosmicGold,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
-    }
+    )
 }
 
 @Composable
@@ -266,7 +257,8 @@ private fun SettingsToggleRow(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp
+                fontSize = 11.sp,
+                lineHeight = 16.sp
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
@@ -281,12 +273,13 @@ private fun SettingsToggleRow(
 @Composable
 private fun RuleItem(number: String, title: String, description: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "★ ",
-            color = CosmicGold,
-            fontSize = 14.sp
+        GlyphBadge(
+            glyph = number,
+            color = MaterialTheme.colorScheme.primary,
+            size = 34.dp
         )
-        Column {
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,

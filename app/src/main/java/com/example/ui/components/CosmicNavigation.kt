@@ -1,6 +1,9 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +37,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,16 +51,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.CosmicDarkSurfaceVariant
-import com.example.ui.theme.CosmicGold
-import com.example.ui.theme.CosmicPurple
 import com.example.viewmodel.AppNavDestination
 
 @Composable
@@ -74,145 +75,141 @@ fun CosmicTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        tonalElevation = 6.dp
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Hamburger Menu Button & Title
+        Column {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(
-                    onClick = onOpenDrawer,
-                    modifier = Modifier
-                        .size(42.dp)
-                        .testTag("drawer_hamburger_button")
+                // Hamburger Menu Button & Title
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = if (isPersian) "منو" else "Menu",
-                        tint = CosmicGold,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(CosmicGold, CosmicPurple)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "✧",
-                        color = Color.Black,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column {
-                    Text(
-                        text = if (isPersian) "ابجد و طالع کیهانی" else "Cosmic Abjad",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = if (isPersian) "علوم غریبه و ستاره‌شناسی" else "Esoteric Astrology",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-
-            // Quick Actions: Global Refresh, Language Switch, Theme Switch
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Single Global Refresh Button: ONLY visible on Tiamnesis Calendar / Planetary Hours tab
-                if (currentNav == AppNavDestination.PLANETARY_HOURS) {
                     IconButton(
-                        onClick = onGlobalRefresh,
+                        onClick = onOpenDrawer,
                         modifier = Modifier
-                            .size(38.dp)
-                            .testTag("global_refresh_button")
+                            .size(42.dp)
+                            .testTag("drawer_hamburger_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = if (isPersian) "بروزرسانی زنده کائنات" else "Sync Real-Time",
-                            tint = CosmicGold,
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = if (isPersian) "منو" else "Menu",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    GlyphBadge(glyph = "☉", size = 40.dp)
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Column {
+                        Text(
+                            text = if (isPersian) "ماورای من" else "Mavaraye Man",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            text = if (isPersian) "ابجد، طالع و کواکب" else "Abjad, Zodiac & Planets",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                // Quick Actions: Global Refresh, Language Switch, Theme Switch
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    // Single Global Refresh Button: ONLY visible on Tiamnesis Calendar / Planetary Hours tab
+                    if (currentNav == AppNavDestination.PLANETARY_HOURS) {
+                        IconButton(
+                            onClick = onGlobalRefresh,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("global_refresh_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = if (isPersian) "بروزرسانی زنده کائنات" else "Sync Real-Time",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    // Language Switch Pill
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .clickable(onClick = onToggleLanguage)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("lang_toggle_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Language,
+                                contentDescription = "Language",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isPersian) "EN" else "فا",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Dark/Light Theme Button
+                    IconButton(
+                        onClick = onToggleDarkMode,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .testTag("theme_toggle_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = "Toggle Theme",
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
-
-                // Language Switch Pill
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(onClick = onToggleLanguage)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("lang_toggle_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Language,
-                            contentDescription = "Language",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isPersian) "EN" else "فا",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Dark/Light Theme Button
-                IconButton(
-                    onClick = onToggleDarkMode,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .testTag("theme_toggle_button")
-                ) {
-                    Icon(
-                        imageVector = if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
-                        contentDescription = "Toggle Theme",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
             }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                thickness = 1.dp
+            )
         }
     }
 }
 
 /**
- * Clean 4-Item Primary Bottom Navigation Bar (No Truncation)
+ * Floating glass 4-item primary bottom navigation bar with an animated pill indicator.
  */
 @Composable
 fun CosmicBottomNavigationBar(
@@ -220,48 +217,63 @@ fun CosmicBottomNavigationBar(
     isPersian: Boolean,
     onNavigate: (AppNavDestination) -> Unit
 ) {
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+            tonalElevation = 0.dp,
+            shadowElevation = 14.dp,
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            )
         ) {
-            NavTabItem(
-                title = if (isPersian) "محاسبه‌گر" else "Calculator",
-                icon = Icons.Default.AutoAwesome,
-                isSelected = currentNav == AppNavDestination.CALCULATOR,
-                testTag = "nav_calculator",
-                onClick = { onNavigate(AppNavDestination.CALCULATOR) }
-            )
-            NavTabItem(
-                title = if (isPersian) "زایچه نجومی" else "Natal Chart",
-                icon = Icons.Default.Public,
-                isSelected = currentNav == AppNavDestination.BIRTH_CHART,
-                testTag = "nav_birth_chart",
-                onClick = { onNavigate(AppNavDestination.BIRTH_CHART) }
-            )
-            NavTabItem(
-                title = if (isPersian) "ساعات کواکب" else "Planetary",
-                icon = Icons.Default.Schedule,
-                isSelected = currentNav == AppNavDestination.PLANETARY_HOURS,
-                testTag = "nav_planetary",
-                onClick = { onNavigate(AppNavDestination.PLANETARY_HOURS) }
-            )
-            NavTabItem(
-                title = if (isPersian) "نام و انرژی" else "Energy",
-                icon = Icons.Default.Search,
-                isSelected = currentNav == AppNavDestination.NAME_ENERGY_FINDER,
-                testTag = "nav_energy",
-                onClick = { onNavigate(AppNavDestination.NAME_ENERGY_FINDER) }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NavTabItem(
+                    title = if (isPersian) "محاسبه‌گر" else "Calculator",
+                    icon = Icons.Default.AutoAwesome,
+                    isSelected = currentNav == AppNavDestination.CALCULATOR,
+                    testTag = "nav_calculator",
+                    onClick = { onNavigate(AppNavDestination.CALCULATOR) },
+                    modifier = Modifier.weight(1f)
+                )
+                NavTabItem(
+                    title = if (isPersian) "زایچه نجومی" else "Natal Chart",
+                    icon = Icons.Default.Public,
+                    isSelected = currentNav == AppNavDestination.BIRTH_CHART,
+                    testTag = "nav_birth_chart",
+                    onClick = { onNavigate(AppNavDestination.BIRTH_CHART) },
+                    modifier = Modifier.weight(1f)
+                )
+                NavTabItem(
+                    title = if (isPersian) "ساعات کواکب" else "Planetary",
+                    icon = Icons.Default.Schedule,
+                    isSelected = currentNav == AppNavDestination.PLANETARY_HOURS,
+                    testTag = "nav_planetary",
+                    onClick = { onNavigate(AppNavDestination.PLANETARY_HOURS) },
+                    modifier = Modifier.weight(1f)
+                )
+                NavTabItem(
+                    title = if (isPersian) "نام و انرژی" else "Energy",
+                    icon = Icons.Default.Search,
+                    isSelected = currentNav == AppNavDestination.NAME_ENERGY_FINDER,
+                    testTag = "nav_energy",
+                    onClick = { onNavigate(AppNavDestination.NAME_ENERGY_FINDER) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -272,23 +284,41 @@ private fun NavTabItem(
     icon: ImageVector,
     isSelected: Boolean,
     testTag: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val animatedBg by animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
-        label = "navTabBg"
+    val animatedPillColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+        } else {
+            Color.Transparent
+        },
+        label = "navTabPill"
     )
     val animatedContentColor by animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+        },
         label = "navTabColor"
+    )
+    val animatedDotColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "navTabDot"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 400f),
+        label = "navTabIconScale"
     )
 
     Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(animatedBg)
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(animatedPillColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 4.dp, vertical = 7.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -297,21 +327,31 @@ private fun NavTabItem(
             imageVector = icon,
             contentDescription = title,
             tint = animatedContentColor,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier
+                .size(22.dp)
+                .scale(iconScale)
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
             color = animatedContentColor,
-            maxLines = 1
+            maxLines = 1,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(animatedDotColor)
         )
     }
 }
 
 /**
- * Mystical Esoteric Navigation Drawer
+ * Galactic navigation drawer with a zodiac-wheel header.
  */
 @Composable
 fun CosmicNavigationDrawerContent(
@@ -320,7 +360,7 @@ fun CosmicNavigationDrawerContent(
     onSelectDestination: (AppNavDestination) -> Unit
 ) {
     ModalDrawerSheet(
-        modifier = Modifier.width(300.dp),
+        modifier = Modifier.width(304.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
         drawerContentColor = MaterialTheme.colorScheme.onSurface
     ) {
@@ -330,68 +370,61 @@ fun CosmicNavigationDrawerContent(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            // Header Banner (Adaptive for Light and Dark themes)
+            // Galactic header: starfield + slowly turning zodiac wheel + app name
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                            )
-                        )
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(22.dp)
                     )
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                    .padding(16.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(CosmicGold, CosmicPurple)
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "✧",
-                            color = Color.Black,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = if (isPersian) "ابجد و طالع کیهانی" else "Cosmic Abjad",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = CosmicGold
-                        )
-                        Text(
-                            text = if (isPersian) "پرتال علوم غریبه و کواکب" else "Esoteric Astrology Portal",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
-                        )
-                    }
+                CosmicBackground(modifier = Modifier.matchParentSize())
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ZodiacWheel(
+                        modifier = Modifier.size(92.dp),
+                        animateRotation = true
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = if (isPersian) "ماورای من" else "Mavaraye Man",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    Text(
+                        text = if (isPersian) {
+                            "پرتال علوم غریبه، ابجد و کواکب"
+                        } else {
+                            "Esoteric Portal of Abjad & Planets"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             // Primary Navigation Section
-            Text(
-                text = if (isPersian) "بخش‌های اصلی" else "Primary Sections",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.padding(horizontal = 8.dp)
+            DrawerSectionLabel(
+                text = if (isPersian) "بخش‌های اصلی" else "Primary Sections"
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -421,16 +454,12 @@ fun CosmicNavigationDrawerContent(
             )
 
             Spacer(modifier = Modifier.height(16.dp))
-            Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
             Spacer(modifier = Modifier.height(16.dp))
 
             // Secondary Navigation Section
-            Text(
-                text = if (isPersian) "بخش‌های تکمیلی و ابزارها" else "Secondary Features",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.padding(horizontal = 8.dp)
+            DrawerSectionLabel(
+                text = if (isPersian) "بخش‌های تکمیلی و ابزارها" else "Secondary Features"
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -455,7 +484,7 @@ fun CosmicNavigationDrawerContent(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Esoteric Footer
+            // Footer
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -463,13 +492,35 @@ fun CosmicNavigationDrawerContent(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (isPersian) "✦ نسخه ۱.۰ • طراحی کائنات ✦" else "✦ Version 1.0 • Cosmic Order ✦",
+                    text = if (isPersian) "نسخه ۱.۰ • ماورای من" else "Version 1.0 • Mavaraye Man",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     fontSize = 11.sp
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DrawerSectionLabel(text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+        )
     }
 }
 
@@ -492,21 +543,25 @@ private fun DrawerItem(
             Icon(
                 imageVector = icon,
                 contentDescription = title,
-                tint = if (isSelected) CosmicGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(20.dp)
             )
         },
         selected = isSelected,
         onClick = onClick,
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
             unselectedContainerColor = Color.Transparent,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
             unselectedTextColor = MaterialTheme.colorScheme.onSurface,
-            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier.padding(vertical = 2.dp)
     )
 }
