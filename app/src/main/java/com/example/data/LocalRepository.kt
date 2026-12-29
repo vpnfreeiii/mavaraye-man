@@ -28,8 +28,6 @@ class LocalRepository(context: Context) {
         /** جداکننده بخش‌های شناسه: نوع :: کلید محتوا :: زمان */
         private const val ID_SEPARATOR = "::"
 
-        /** پنجره زمانی ادامه ویرایش برای زایچه (میلی‌ثانیه) */
-        private const val NATAL_EDIT_WINDOW_MS = 60_000L
     }
 
     // ---------------- Settings ----------------
@@ -81,8 +79,8 @@ class LocalRepository(context: Context) {
     /**
      * ذخیره هوشمند:
      * ۱) اگر همین محاسبه قبلاً ثبت شده باشد، نسخه قدیمی حذف و نسخه تازه به بالای لیست می‌آید.
-     * ۲) اگر رکورد بالای لیست نسخه ناقصِ در حال تایپِ همین رکورد باشد، جایگزین می‌شود.
-     * ۳) سقف تعداد و طول متن رعایت می‌شود.
+     * ۲) سقف تعداد و طول متن رعایت می‌شود.
+     * رکوردهای متفاوت، حتی اگر پشت سر هم ثبت شده باشند، حذف نمی‌شوند.
      */
     fun saveHistoryItem(item: CalculationHistoryItem) {
         val safeItem = if (item.formattedResult.length > MAX_RESULT_CHARS) {
@@ -101,22 +99,9 @@ class LocalRepository(context: Context) {
             current.removeAll { typeOf(it.id) == newType && contentKeyOf(it.id) == newKey }
         }
 
-        // ۲) حذف رکورد ناقصِ در حال تایپ
-        val top = current.firstOrNull()
-        if (top != null && typeOf(top.id) == newType) {
-            val topKey = contentKeyOf(top.id)
-            val isTypingContinuation = topKey.isNotEmpty() && newKey.isNotEmpty() &&
-                (newKey.startsWith(topKey) || topKey.startsWith(newKey))
-            val isSameNatalSession = newType == "NATAL" &&
-                (safeItem.timestamp - top.timestamp) in 0..NATAL_EDIT_WINDOW_MS
-            if (isTypingContinuation || isSameNatalSession) {
-                current.removeAt(0)
-            }
-        }
-
         current.add(0, safeItem)
 
-        // ۳) سقف تعداد
+        // ۲) سقف تعداد
         while (current.size > MAX_HISTORY_ITEMS) {
             current.removeAt(current.size - 1)
         }

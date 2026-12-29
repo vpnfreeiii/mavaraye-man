@@ -129,6 +129,18 @@ private fun normalizeDigits(input: String): String {
     return sb.toString().trim()
 }
 
+/** بررسی معتبر بودن تاریخ میلادی، با در نظر گرفتن سال کبیسه */
+private fun isValidGregorianDate(year: Int, month: Int, day: Int): Boolean {
+    if (year !in 1900..2100 || month !in 1..12) return false
+    val leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+    val maxDay = when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        else -> if (leap) 29 else 28
+    }
+    return day in 1..maxDay
+}
+
 /** تبدیل دقیق تاریخ شمسی و میلادی */
 private object JalaliConverter {
 
@@ -260,7 +272,7 @@ fun BirthChartScreen(
         val gd = normalizeDigits(ds).toIntOrNull()
         if (gy == null || gm == null || gd == null || gy < 1900) {
             dateError = null
-        } else if (gy in 1900..2100 && gm in 1..12 && gd in 1..31) {
+        } else if (isValidGregorianDate(gy, gm, gd)) {
             viewModel.updateBirthDate(gy, gm, gd)
             dateError = null
         } else {
