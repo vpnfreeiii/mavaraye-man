@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.verticalScroll
@@ -764,30 +765,38 @@ private fun CurrentHourProgress(
 }
 
 
-/** Tiny pill button for location actions; keeps the header uncluttered. */
+/** Tiny glass pill for location actions; readable in every theme. */
 @Composable
 private fun SmallLocationChip(
     text: String,
     palette: com.example.ui.theme.CosmicPalette,
     onClick: () -> Unit
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(Brush.linearGradient(palette.actionGradient))
+            .background(palette.primary.copy(alpha = 0.16f))
             .border(
                 width = 1.dp,
-                brush = Brush.linearGradient(palette.borderGradient),
+                color = palette.primary.copy(alpha = 0.55f),
                 shape = CircleShape
             )
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(
+            Icons.Default.LocationOn,
+            contentDescription = null,
+            tint = palette.primary,
+            modifier = Modifier.size(13.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = palette.onPrimary
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -867,7 +876,7 @@ private fun ManualLocationPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp)
+                .height(264.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             when {
@@ -986,7 +995,7 @@ private fun ManualLocationPanel(
     }
 }
 
-/** One neat glass row, like the birth-chart city results. */
+/** One compact glass row, like the birth-chart city results. */
 @Composable
 private fun LocationRow(
     title: String,
@@ -1002,29 +1011,53 @@ private fun LocationRow(
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             onClick = onClick,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(palette.primary.copy(alpha = 0.16f))
+                        .border(
+                            1.dp,
+                            palette.primary.copy(alpha = 0.45f),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
                 Icon(
-                    Icons.Default.LocationOn,
+                    Icons.Default.KeyboardArrowLeft,
                     contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(7.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.tertiary,
-                    fontSize = 10.sp
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
