@@ -797,10 +797,12 @@ private fun ManualLocationPanel(
     var latText by remember { mutableStateOf("") }
     var lonText by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+    var selectedProvince by remember { mutableStateOf<String?>(null) }
+    val searching = query.trim().isNotEmpty()
     val filteredCities = remember(query) {
         val q = query.trim()
         if (q.isEmpty()) {
-            IranCities.ALL.take(12)
+            emptyList()
         } else {
             IranCities.ALL.filter { city ->
                 city.nameFa.contains(q) ||
@@ -815,7 +817,7 @@ private fun ManualLocationPanel(
             label = {
                 Text(
                     if (isFa) {
-                        "جستجوی شهر (${IranCities.ALL.size} شهر ایران)"
+                        "جستجوی مستقیم شهر (${IranCities.ALL.size} شهر ایران)"
                     } else {
                         "Search city (${IranCities.ALL.size} Iranian cities)"
                     }
@@ -825,22 +827,82 @@ private fun ManualLocationPanel(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            filteredCities.forEach { city ->
+        if (searching) {
+            // Direct search results across all provinces.
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                filteredCities.forEach { city ->
+                    SmallLocationChip(
+                        text = if (isFa) city.nameFa else city.nameEn,
+                        palette = palette,
+                        onClick = {
+                            onPick(
+                                city.latitude,
+                                city.longitude,
+                                if (isFa) city.nameFa else city.nameEn
+                            )
+                        }
+                    )
+                }
+            }
+        } else if (selectedProvince == null) {
+            // Step 1: pick a province.
+            Text(
+                text = if (isFa) "استان را انتخاب کنید:" else "Pick a province:",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IranCities.PROVINCES.forEach { province ->
+                    SmallLocationChip(
+                        text = province,
+                        palette = palette,
+                        onClick = { selectedProvince = province }
+                    )
+                }
+            }
+        } else {
+            // Step 2: cities of the chosen province.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 SmallLocationChip(
-                    text = if (isFa) city.nameFa else city.nameEn,
+                    text = if (isFa) "بازگشت" else "Back",
                     palette = palette,
-                    onClick = {
-                        onPick(
-                            city.latitude,
-                            city.longitude,
-                            if (isFa) city.nameFa else city.nameEn
-                        )
-                    }
+                    onClick = { selectedProvince = null }
                 )
+                Text(
+                    text = selectedProvince ?: "",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IranCities.citiesOf(selectedProvince ?: "").forEach { city ->
+                    SmallLocationChip(
+                        text = if (isFa) city.nameFa else city.nameEn,
+                        palette = palette,
+                        onClick = {
+                            onPick(
+                                city.latitude,
+                                city.longitude,
+                                if (isFa) city.nameFa else city.nameEn
+                            )
+                        }
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
