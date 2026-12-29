@@ -533,11 +533,32 @@ object AbjadEngine {
         // still in the previous day's night hours, ruled by yesterday.
         val tzOffsetHours = timezoneOffsetHours
             ?: calendar.timeZone.getOffset(calendar.timeInMillis) / 3600000.0
-        val nowMinutes = calendar.get(Calendar.HOUR_OF_DAY) * 60.0 +
-            calendar.get(Calendar.MINUTE) + calendar.get(Calendar.SECOND) / 60.0
-        val todaySun = SunTimes.forDate(calendar, latitude, longitude, tzOffsetHours)
+        // "Now" at the selected location, not necessarily the device
+        // clock: a manual Iranian city runs on Tehran time even in an
+        // emulator or abroad, so current hour and countdown agree.
+        val locationCalendar = if (timezoneOffsetHours != null) {
+            val sign = if (tzOffsetHours < 0) "-" else "+"
+            val absMinutes = kotlin.math.abs(tzOffsetHours * 60).toInt()
+            val zone = java.util.TimeZone.getTimeZone(
+                String.format(
+                    java.util.Locale.US, "GMT%s%02d:%02d",
+                    sign, absMinutes / 60, absMinutes % 60
+                )
+            )
+            Calendar.getInstance(zone).apply {
+                timeInMillis = calendar.timeInMillis
+            }
+        } else {
+            calendar
+        }
+        val nowMinutes = locationCalendar.get(Calendar.HOUR_OF_DAY) * 60.0 +
+            locationCalendar.get(Calendar.MINUTE) +
+            locationCalendar.get(Calendar.SECOND) / 60.0
+        val todaySun = SunTimes.forDate(
+            locationCalendar, latitude, longitude, tzOffsetHours
+        )
 
-        val astroDay = calendar.clone() as Calendar
+        val astroDay = locationCalendar.clone() as Calendar
         if (nowMinutes < todaySun.sunriseMinutes) {
             astroDay.add(Calendar.DAY_OF_YEAR, -1)
         }
@@ -551,7 +572,7 @@ object AbjadEngine {
 
         // Minutes since this astrological day's sunrise.
         val sinceSunrise = if (nowMinutes >= todaySun.sunriseMinutes &&
-            astroDay.get(Calendar.DAY_OF_YEAR) == calendar.get(Calendar.DAY_OF_YEAR)
+            astroDay.get(Calendar.DAY_OF_YEAR) == locationCalendar.get(Calendar.DAY_OF_YEAR)
         ) {
             nowMinutes - sun.sunriseMinutes
         } else {
