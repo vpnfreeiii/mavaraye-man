@@ -374,6 +374,16 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         pickGeoCity(null)
     }
 
+    /** Reset birth chart inputs for the next person. */
+    fun resetBirthChart() {
+        _birthYear.value = 2000
+        _birthMonth.value = 6
+        _birthDay.value = 21
+        _birthHour.value = 12
+        _birthMinute.value = 0
+        pickGeoCity(null)
+    }
+
     private fun refreshChartFromInputs(saveToHistory: Boolean) {
         val geo = _pickedGeo.value
         if (geo == null) {
