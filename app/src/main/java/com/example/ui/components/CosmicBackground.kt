@@ -16,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -361,8 +360,9 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
 }
 
 /**
- * Spring entrance: fade + slide up + slight scale + de-blur, with
- * optional stagger delay. The blur is a safe no-op before API 31.
+ * Spring entrance: fade + slide up + slight scale, with optional
+ * stagger delay. No blur: a blur render effect over translucent
+ * glass cards smeared dark bands under the text.
  * Wrap cards/sections: AnimatedEntrance(delayMillis = index * 60) { ... }
  */
 @Composable
@@ -383,7 +383,6 @@ fun AnimatedEntrance(
     )
     Box(
         modifier = modifier
-            .blur(((1f - progress).coerceIn(0f, 1f) * 10f).dp)
             .graphicsLayer {
                 alpha = progress.coerceIn(0f, 1f)
                 translationY = (1f - progress) * 42f
