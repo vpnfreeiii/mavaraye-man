@@ -216,6 +216,22 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         repository.saveSettings(updated)
     }
 
+    fun setFontSizePercent(percent: Int) {
+        val updated = _settings.value.copy(
+            fontSizePercent = percent.coerceIn(80, 130)
+        )
+        _settings.value = updated
+        repository.saveSettings(updated)
+    }
+
+    fun setFontWeightPercent(percent: Int) {
+        val updated = _settings.value.copy(
+            fontWeightPercent = percent.coerceIn(0, 100)
+        )
+        _settings.value = updated
+        repository.saveSettings(updated)
+    }
+
     fun setTheme(themeId: String) {
         if (_settings.value.themeId == themeId) return
         val updated = _settings.value.copy(themeId = themeId)

@@ -34,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -178,6 +179,82 @@ fun SettingsScreen(
                     isDarkMode = settings.isDarkMode,
                     isFa = isFa,
                     onSelect = { viewModel.setTheme(it.name) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Font size & width
+        SettingsSectionTitle(
+            title = if (isFa) "فونت برنامه" else "App Font",
+            icon = Icons.Default.BrightnessMedium
+        )
+
+        AnimatedEntrance(delayMillis = 160) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = if (isFa) {
+                        "درود، من امین هستم"
+                    } else {
+                        "Hello, I am Amin"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isFa) "اندازه فونت" else "Font size",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${settings.fontSizePercent}٪",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = settings.fontSizePercent.toFloat(),
+                    onValueChange = {
+                        viewModel.setFontSizePercent(it.toInt())
+                    },
+                    valueRange = 80f..130f,
+                    steps = 49
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isFa) "پهنای فونت" else "Font width",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${settings.fontWeightPercent}٪",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = settings.fontWeightPercent.toFloat(),
+                    onValueChange = {
+                        viewModel.setFontWeightPercent(it.toInt())
+                    },
+                    valueRange = 0f..100f,
+                    steps = 99
                 )
             }
         }

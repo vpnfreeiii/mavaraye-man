@@ -100,7 +100,9 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 CosmicAbjadTheme(
                     darkTheme = settings.isDarkMode,
-                    themeId = CosmicThemeId.fromName(settings.themeId)
+                    themeId = CosmicThemeId.fromName(settings.themeId),
+                    fontSizePercent = settings.fontSizePercent,
+                    fontWeightPercent = settings.fontWeightPercent
                 ) {
                     CosmicApp(
                         viewModel = viewModel,

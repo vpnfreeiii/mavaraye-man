@@ -18,6 +18,8 @@ class LocalRepository(context: Context) {
         private const val KEY_TASHDID_DOUBLE = "key_tashdid_double"
         private const val KEY_HAMZA_ALEF = "key_hamza_alef"
         private const val KEY_THEME_ID = "key_theme_id"
+        private const val KEY_FONT_SIZE = "key_font_size_percent"
+        private const val KEY_FONT_WEIGHT = "key_font_weight_percent"
         private const val KEY_HISTORY = "key_history_items"
         private const val KEY_LOCATION_LAT = "key_location_lat"
         private const val KEY_LOCATION_LON = "key_location_lon"
@@ -42,7 +44,9 @@ class LocalRepository(context: Context) {
             isDarkMode = prefs.getBoolean(KEY_IS_DARK_MODE, true),
             countTashdidAsTwo = prefs.getBoolean(KEY_TASHDID_DOUBLE, false),
             countHamzaAsAlef = prefs.getBoolean(KEY_HAMZA_ALEF, true),
-            themeId = prefs.getString(KEY_THEME_ID, "GALACTIC") ?: "GALACTIC"
+            themeId = prefs.getString(KEY_THEME_ID, "GALACTIC") ?: "GALACTIC",
+            fontSizePercent = prefs.getInt(KEY_FONT_SIZE, 100),
+            fontWeightPercent = prefs.getInt(KEY_FONT_WEIGHT, 50)
         )
     }
 
@@ -53,6 +57,8 @@ class LocalRepository(context: Context) {
             .putBoolean(KEY_TASHDID_DOUBLE, settings.countTashdidAsTwo)
             .putBoolean(KEY_HAMZA_ALEF, settings.countHamzaAsAlef)
             .putString(KEY_THEME_ID, settings.themeId)
+            .putInt(KEY_FONT_SIZE, settings.fontSizePercent)
+            .putInt(KEY_FONT_WEIGHT, settings.fontWeightPercent)
             .apply()
     }
 

@@ -23,32 +23,53 @@ val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn, FontWeight.Bold)
 )
 
+private fun shiftedWeight(base: FontWeight, weightPercent: Int): FontWeight {
+    val steps = listOf(
+        FontWeight.Light, FontWeight.Normal, FontWeight.Medium,
+        FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold
+    )
+    val shift = ((weightPercent - 50) / 25.0).toInt()
+    val index = (steps.indexOf(base) + shift).coerceIn(0, steps.lastIndex)
+    return steps[index]
+}
+
 private fun vazir(
     weight: FontWeight,
     size: Int,
-    lineHeight: Int
+    lineHeight: Int,
+    sizePercent: Int = 100,
+    weightPercent: Int = 50
 ) = TextStyle(
     fontFamily = VazirmatnFontFamily,
-    fontWeight = weight,
-    fontSize = size.sp,
-    lineHeight = lineHeight.sp,
+    fontWeight = shiftedWeight(weight, weightPercent),
+    fontSize = (size * sizePercent / 100f).sp,
+    lineHeight = (lineHeight * sizePercent / 100f).sp,
     letterSpacing = 0.sp
 )
 
-val Typography = Typography(
-    displayLarge = vazir(FontWeight.Bold, 36, 48),
-    displayMedium = vazir(FontWeight.Bold, 30, 40),
-    displaySmall = vazir(FontWeight.Bold, 26, 36),
-    headlineLarge = vazir(FontWeight.Bold, 24, 34),
-    headlineMedium = vazir(FontWeight.Bold, 21, 30),
-    headlineSmall = vazir(FontWeight.Bold, 19, 28),
-    titleLarge = vazir(FontWeight.Bold, 20, 28),
-    titleMedium = vazir(FontWeight.Bold, 17, 25),
-    titleSmall = vazir(FontWeight.Bold, 15, 22),
-    bodyLarge = vazir(FontWeight.Medium, 16, 27),
-    bodyMedium = vazir(FontWeight.Medium, 14, 24),
-    bodySmall = vazir(FontWeight.Medium, 12, 20),
-    labelLarge = vazir(FontWeight.Bold, 14, 20),
-    labelMedium = vazir(FontWeight.SemiBold, 12, 18),
-    labelSmall = vazir(FontWeight.SemiBold, 11, 16)
-)
+fun cosmicTypography(
+    sizePercent: Int = 100,
+    weightPercent: Int = 50
+): Typography {
+    fun v(weight: FontWeight, size: Int, lineHeight: Int) =
+        vazir(weight, size, lineHeight, sizePercent, weightPercent)
+    return Typography(
+    displayLarge = v(FontWeight.Bold, 36, 48),
+    displayMedium = v(FontWeight.Bold, 30, 40),
+    displaySmall = v(FontWeight.Bold, 26, 36),
+    headlineLarge = v(FontWeight.Bold, 24, 34),
+    headlineMedium = v(FontWeight.Bold, 21, 30),
+    headlineSmall = v(FontWeight.Bold, 19, 28),
+    titleLarge = v(FontWeight.Bold, 20, 28),
+    titleMedium = v(FontWeight.Bold, 17, 25),
+    titleSmall = v(FontWeight.Bold, 15, 22),
+    bodyLarge = v(FontWeight.Medium, 16, 27),
+    bodyMedium = v(FontWeight.Medium, 14, 24),
+    bodySmall = v(FontWeight.Medium, 12, 20),
+    labelLarge = v(FontWeight.Bold, 14, 20),
+    labelMedium = v(FontWeight.SemiBold, 12, 18),
+    labelSmall = v(FontWeight.SemiBold, 11, 16)
+    )
+}
+
+val Typography = cosmicTypography()
