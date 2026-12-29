@@ -112,7 +112,10 @@ data class PlanetaryHour(
     val cosmicEnergyEn: String,
     val energyRating: String,
     val recommendedActivitiesFa: List<String>,
-    val recommendedActivitiesEn: List<String>
+    val recommendedActivitiesEn: List<String>,
+    /** Exact local start/end in minutes after midnight (end may exceed 1440). */
+    val startMinutes: Double = 0.0,
+    val endMinutes: Double = 0.0
 )
 
 data class CalculationHistoryItem(
