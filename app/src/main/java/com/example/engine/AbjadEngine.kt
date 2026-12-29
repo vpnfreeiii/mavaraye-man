@@ -312,51 +312,39 @@ object AbjadEngine {
         "hooman" to "هومن", "homan" to "هومن", "lakshmi" to "لاکشمی", "mithra" to "میترا"
     )
 
-    /**
-     * Independently evaluates whether a name is Sa'd, Nahs, or Unknown/Undefined
-     * strictly based on the hardcoded lists, supporting Persian, Finglish, and English inputs.
-     */
-    fun evaluateNameStatus(name: String): NameEnergyType {
-        val lower = name.trim().lowercase()
-        if (lower.isBlank()) return NameEnergyType.UNKNOWN
-
-        val mappedPersian = TRANSLITERATION_MAP[lower]
-
-        val targetNames = mutableListOf(lower, normalizePersianString(name))
-        if (mappedPersian != null) {
-            targetNames.add(normalizePersianString(mappedPersian))
-        }
-
-        // Check NAHS
-        for (target in targetNames) {
-            for (nahs in NAHS_NAMES) {
-                if (normalizePersianString(nahs) == target || nahs.lowercase() == target) {
-                    return NameEnergyType.NAHS
-                }
-            }
-        }
-
-        // Check SA'D
-        fun findInList(list: List<String>): Boolean {
-            return list.any { item ->
-                val normItem = normalizePersianString(item)
-                val itemLower = item.lowercase()
-                targetNames.any { it == normItem || it == itemLower }
-            }
-        }
-
-        if (findInList(SAD_PERSIAN_BOYS) || findInList(SAD_PERSIAN_GIRLS) ||
-            findInList(SAD_FOREIGN_BOYS) || findInList(SAD_FOREIGN_GIRLS)) {
-            return NameEnergyType.SAD
-        }
-
-        return NameEnergyType.UNKNOWN
+    // کلیدهای نرمال‌شده فهرست‌ها؛ یک بار ساخته می‌شوند تا همه صفحه‌ها یک نتیجه بدهند
+    private val NAHS_KEYS: Set<String> by lazy { NAHS_NAMES.map { normalizeNameKey(it) }.toSet() }
+    private val SAD_KEYS: Set<String> by lazy {
+        (SAD_PERSIAN_BOYS + SAD_PERSIAN_GIRLS + SAD_FOREIGN_BOYS + SAD_FOREIGN_GIRLS)
+            .map { normalizeNameKey(it) }.toSet()
     }
 
-    private fun normalizePersianString(s: String): String {
-        return s.trim()
+    /**
+     * تعیین سعد، نحس یا نامشخص بودن نام؛ تنها روش مشترک برای شخص، مادر و پدر.
+     * نام فارسی، فینگلیش و انگلیسی را می‌شناسد و تفاوت‌های نوشتاری
+     * (آ/ا، ي/ی، ك/ک، ة/ه، فاصله و نیم‌فاصله) نتیجه را عوض نمی‌کند.
+     */
+    fun evaluateNameStatus(name: String): NameEnergyType {
+        val key = normalizeNameKey(name)
+        if (key.isEmpty()) return NameEnergyType.UNKNOWN
+
+        val targets = mutableSetOf(key)
+        TRANSLITERATION_MAP[key]?.let { targets.add(normalizeNameKey(it)) }
+
+        return when {
+            targets.any { it in NAHS_KEYS } -> NameEnergyType.NAHS
+            targets.any { it in SAD_KEYS } -> NameEnergyType.SAD
+            else -> NameEnergyType.UNKNOWN
+        }
+    }
+
+    private fun normalizeNameKey(s: String): String {
+        return s.trim().lowercase()
             .replace("ي", "ی")
             .replace("ك", "ک")
+            .replace("أ", "ا")
+            .replace("إ", "ا")
+            .replace("آ", "ا")
             .replace("ۀ", "ه")
             .replace("ة", "ه")
             .replace(" ", "")
@@ -369,287 +357,32 @@ object AbjadEngine {
      * 1=Aries (حمل), 2=Taurus (ثور)... 0=Pisces (حوت).
      */
     fun computeCosmicProfile(sum: Int): CosmicProfile {
-        val rem = sum % 12
-        val zodiacNumber = if (rem == 0) 12 else rem
-
-        return when (zodiacNumber) {
-            1 -> CosmicProfile(
-                zodiacNumber = 1,
-                zodiacNameFa = "حَمَل (قوچ)",
-                zodiacNameEn = "Aries (The Ram)",
-                zodiacSymbol = "♈",
-                elementFa = "آتش (ناری)",
-                elementEn = "Fire",
-                rulingPlanetFa = "مریخ (بهرام)",
-                rulingPlanetEn = "Mars",
-                planetSymbol = "♂",
-                temperamentFa = "گرم و خشک (صفراوی)",
-                temperamentEn = "Warm & Dry (Choleric)",
-                cosmicGemFa = "یاقوت سرخ، لعل",
-                cosmicGemEn = "Ruby, Red Jasper",
-                cosmicMetalFa = "آهن",
-                cosmicMetalEn = "Iron",
-                cosmicColorFa = "قرمز جگری، ارغوانی",
-                cosmicColorEn = "Crimson Red, Scarlet",
-                planetaryDayFa = "سه‌شنبه",
-                planetaryDayEn = "Tuesday",
-                esotericSummaryFa = "دارای انرژی آغازگر، شهامت درونی و شور جوشان آتش کیهانی. ارتعاش رهبری و عمل‌گرایی.",
-                esotericSummaryEn = "Pioneering cosmic spark, intrinsic courage, and dynamic fiery momentum."
-            )
-            2 -> CosmicProfile(
-                zodiacNumber = 2,
-                zodiacNameFa = "ثَور (گاو)",
-                zodiacNameEn = "Taurus (The Bull)",
-                zodiacSymbol = "♉",
-                elementFa = "خاک (ترابی)",
-                elementEn = "Earth",
-                rulingPlanetFa = "زهره (ناهید)",
-                rulingPlanetEn = "Venus",
-                planetSymbol = "♀",
-                temperamentFa = "سرد و خشک (سوداوی)",
-                temperamentEn = "Cold & Dry (Melancholic)",
-                cosmicGemFa = "زمرد، فیروزه",
-                cosmicGemEn = "Emerald, Jade",
-                cosmicMetalFa = "مس",
-                cosmicMetalEn = "Copper",
-                cosmicColorFa = "سبز زمرّدی، قهوه‌ای خاکی",
-                cosmicColorEn = "Emerald Green, Earth Ochre",
-                planetaryDayFa = "جمعه",
-                planetaryDayEn = "Friday",
-                esotericSummaryFa = "پایداری مادی، تجسم زیبایی و ادراک حسی عمیق. ریشه‌داری استوار در خاک کیهان.",
-                esotericSummaryEn = "Grounded material endurance, harmony with terrestrial vibrations, and steadfast manifestation."
-            )
-            3 -> CosmicProfile(
-                zodiacNumber = 3,
-                zodiacNameFa = "جَوزا (دوپیکر)",
-                zodiacNameEn = "Gemini (The Twins)",
-                zodiacSymbol = "♊",
-                elementFa = "باد (هوایی)",
-                elementEn = "Air",
-                rulingPlanetFa = "عطارد (تیر)",
-                rulingPlanetEn = "Mercury",
-                planetSymbol = "☿",
-                temperamentFa = "گرم و تر (دموی)",
-                temperamentEn = "Warm & Moist (Sanguine)",
-                cosmicGemFa = "عقیق زرد، زبرجد",
-                cosmicGemEn = "Agate, Peridot",
-                cosmicMetalFa = "جیوه",
-                cosmicMetalEn = "Quicksilver / Mercury",
-                cosmicColorFa = "زرد خورشیدی، لیمویی",
-                cosmicColorEn = "Solar Yellow, Citron",
-                planetaryDayFa = "چهارشنبه",
-                planetaryDayEn = "Wednesday",
-                esotericSummaryFa = "ذهن پویا، تبادل آزاد امواج و قدرت بیانگری. پیونددهنده اندیشه‌های کیهانی و ارتباطات.",
-                esotericSummaryEn = "Mental dynamism, swift conceptual resonance, and ethereal communicative flow."
-            )
-            4 -> CosmicProfile(
-                zodiacNumber = 4,
-                zodiacNameFa = "سَرَطان (خرچنگ)",
-                zodiacNameEn = "Cancer (The Crab)",
-                zodiacSymbol = "♋",
-                elementFa = "آب (مائی)",
-                elementEn = "Water",
-                rulingPlanetFa = "ماه (قمر)",
-                rulingPlanetEn = "The Moon",
-                planetSymbol = "☽",
-                temperamentFa = "سرد و تر (بلغم)",
-                temperamentEn = "Cold & Moist (Phlegmatic)",
-                cosmicGemFa = "مروارید، سنگ ماه",
-                cosmicGemEn = "Pearl, Moonstone",
-                cosmicMetalFa = "نقره",
-                cosmicMetalEn = "Silver",
-                cosmicColorFa = "سیمین، سفید شیری، نیلی ملایم",
-                cosmicColorEn = "Silver, Pearl White, Soft Indigo",
-                planetaryDayFa = "دوشنبه",
-                planetaryDayEn = "Monday",
-                esotericSummaryFa = "شهود درونی لطیف، پیوند با جزر و مد کیهانی و نیروی محافظت و مهر بی‌کران.",
-                esotericSummaryEn = "Profound intuitive tides, protective cosmic embrace, and maternal lunar resonance."
-            )
-            5 -> CosmicProfile(
-                zodiacNumber = 5,
-                zodiacNameFa = "اَسَد (شیر)",
-                zodiacNameEn = "Leo (The Lion)",
-                zodiacSymbol = "♌",
-                elementFa = "آتش (ناری)",
-                elementEn = "Fire",
-                rulingPlanetFa = "خورشید (شمس)",
-                rulingPlanetEn = "The Sun",
-                planetSymbol = "☉",
-                temperamentFa = "گرم و خشک (صفراوی)",
-                temperamentEn = "Warm & Dry (Choleric)",
-                cosmicGemFa = "یاقوت زرد، الماس، کهربا",
-                cosmicGemEn = "Sunstone, Diamond, Amber",
-                cosmicMetalFa = "طلا",
-                cosmicMetalEn = "Gold",
-                cosmicColorFa = "طلایی درخشان، کهربایی",
-                cosmicColorEn = "Radiant Gold, Amber",
-                planetaryDayFa = "یکشنبه",
-                planetaryDayEn = "Sunday",
-                esotericSummaryFa = "شکوه کیهانی، درخشندگی خورشیدی و کاریزمای مغناطیسی. مرکزیت نور و اراده.",
-                esotericSummaryEn = "Solar radiance, magnetic sovereignty, and pure cosmic luminosity."
-            )
-            6 -> CosmicProfile(
-                zodiacNumber = 6,
-                zodiacNameFa = "سُنبُله (خوشه)",
-                zodiacNameEn = "Virgo (The Maiden)",
-                zodiacSymbol = "♍",
-                elementFa = "خاک (ترابی)",
-                elementEn = "Earth",
-                rulingPlanetFa = "عطارد (تیر)",
-                rulingPlanetEn = "Mercury",
-                planetSymbol = "☿",
-                temperamentFa = "سرد و خشک (سوداوی)",
-                temperamentEn = "Cold & Dry (Melancholic)",
-                cosmicGemFa = "یشم، یاقوت کبود",
-                cosmicGemEn = "Sapphire, Jasper",
-                cosmicMetalFa = "پلاتین، برنز",
-                cosmicMetalEn = "Bronze, Platinum",
-                cosmicColorFa = "سبز زیتونی، خاکی روشن",
-                cosmicColorEn = "Olive Green, Sandy Beige",
-                planetaryDayFa = "چهارشنبه",
-                planetaryDayEn = "Wednesday",
-                esotericSummaryFa = "نظم هندسی کیهان، تحلیل موشکافانه و بازسازی هماهنگی از طریق تعادل ارتعاشات.",
-                esotericSummaryEn = "Sacred geometrical precision, refined discernment, and structural cosmic harmony."
-            )
-            7 -> CosmicProfile(
-                zodiacNumber = 7,
-                zodiacNameFa = "میزان (ترازو)",
-                zodiacNameEn = "Libra (The Scales)",
-                zodiacSymbol = "♎",
-                elementFa = "باد (هوایی)",
-                elementEn = "Air",
-                rulingPlanetFa = "زهره (ناهید)",
-                rulingPlanetEn = "Venus",
-                planetSymbol = "♀",
-                temperamentFa = "گرم و تر (دموی)",
-                temperamentEn = "Warm & Moist (Sanguine)",
-                cosmicGemFa = "الماس، اوپال، لاجورد",
-                cosmicGemEn = "Opal, Lapis Lazuli",
-                cosmicMetalFa = "مس",
-                cosmicMetalEn = "Copper",
-                cosmicColorFa = "آبی آسمانی، صورتی ملایم",
-                cosmicColorEn = "Cerulean Blue, Pastel Rose",
-                planetaryDayFa = "جمعه",
-                planetaryDayEn = "Friday",
-                esotericSummaryFa = "میزان و توازن مطلق، تناسبات طلایی کیهان و هم‌آوایی عناصر ضدین در نقطه صلح.",
-                esotericSummaryEn = "Universal equilibrium, golden ratio symmetry, and peaceful resonance."
-            )
-            8 -> CosmicProfile(
-                zodiacNumber = 8,
-                zodiacNameFa = "عَقرَب (کژدم)",
-                zodiacNameEn = "Scorpio (The Scorpion)",
-                zodiacSymbol = "♏",
-                elementFa = "آب (مائی)",
-                elementEn = "Water",
-                rulingPlanetFa = "مریخ (بهرام)",
-                rulingPlanetEn = "Mars",
-                planetSymbol = "♂",
-                temperamentFa = "سرد و تر (بلغم)",
-                temperamentEn = "Cold & Moist (Phlegmatic)",
-                cosmicGemFa = "توپاز، آکوامارین",
-                cosmicGemEn = "Topaz, Aquamarine, Garnet",
-                cosmicMetalFa = "فولاد، آهن سیاه",
-                cosmicMetalEn = "Steel, Magnetite",
-                cosmicColorFa = "سیاه مخملی، زرشکی تاریک",
-                cosmicColorEn = "Velvet Black, Deep Maroon",
-                planetaryDayFa = "سه‌شنبه",
-                planetaryDayEn = "Tuesday",
-                esotericSummaryFa = "دگرگونی ژرف کیهانی، اشراق از دل تاریکی و باززایی ارتعاش انرژی نهفته.",
-                esotericSummaryEn = "Occult transmutation, regenerative depth, and impenetrable magnetic focus."
-            )
-            9 -> CosmicProfile(
-                zodiacNumber = 9,
-                zodiacNameFa = "قَوس (کمانگیر)",
-                zodiacNameEn = "Sagittarius (The Archer)",
-                zodiacSymbol = "♐",
-                elementFa = "آتش (ناری)",
-                elementEn = "Fire",
-                rulingPlanetFa = "مشتری (برجیس)",
-                rulingPlanetEn = "Jupiter",
-                planetSymbol = "♃",
-                temperamentFa = "گرم و خشک (صفراوی)",
-                temperamentEn = "Warm & Dry (Choleric)",
-                cosmicGemFa = "فیروزه، یاقوت زرد",
-                cosmicGemEn = "Turquoise, Yellow Sapphire",
-                cosmicMetalFa = "قلع",
-                cosmicMetalEn = "Tin",
-                cosmicColorFa = "بنفش درباری، ارغوانی روشن",
-                cosmicColorEn = "Royal Purple, Magenta",
-                planetaryDayFa = "پنج‌شنبه",
-                planetaryDayEn = "Thursday",
-                esotericSummaryFa = "گسترش بی‌کران، جست‌وجوی حقایق ماورایی و تیر رهاشده در افق کواکب سعد.",
-                esotericSummaryEn = "Boundless cosmic expansion, pursuit of esoteric truth, and optimistic trajectory."
-            )
-            10 -> CosmicProfile(
-                zodiacNumber = 10,
-                zodiacNameFa = "جَدی (بزغاله)",
-                zodiacNameEn = "Capricorn (The Sea-Goat)",
-                zodiacSymbol = "♑",
-                elementFa = "خاک (ترابی)",
-                elementEn = "Earth",
-                rulingPlanetFa = "زحل (کیوان)",
-                rulingPlanetEn = "Saturn",
-                planetSymbol = "♄",
-                temperamentFa = "سرد و خشک (سوداوی)",
-                temperamentEn = "Cold & Dry (Melancholic)",
-                cosmicGemFa = "عقیق سیاه، لعل سیاه",
-                cosmicGemEn = "Onyx, Obsidian",
-                cosmicMetalFa = "سرب",
-                cosmicMetalEn = "Lead",
-                cosmicColorFa = "دودی، خاکستری، مشکی ذغالی",
-                cosmicColorEn = "Charcoal, Slate Grey",
-                planetaryDayFa = "شنبه",
-                planetaryDayEn = "Saturday",
-                esotericSummaryFa = "زمان و استقامت، بنا نهادن ارکان استوار در گذر اعصار و چیرگی بر دشواری‌ها با صبر.",
-                esotericSummaryEn = "Cosmic mastery over time, monumental endurance, and disciplined ascension."
-            )
-            11 -> CosmicProfile(
-                zodiacNumber = 11,
-                zodiacNameFa = "دَلو (آب‌ریز)",
-                zodiacNameEn = "Aquarius (The Water-Bearer)",
-                zodiacSymbol = "♒",
-                elementFa = "باد (هوایی)",
-                elementEn = "Air",
-                rulingPlanetFa = "زحل (کیوان)",
-                rulingPlanetEn = "Saturn",
-                planetSymbol = "♄",
-                temperamentFa = "گرم و تر (دموی)",
-                temperamentEn = "Warm & Moist (Sanguine)",
-                cosmicGemFa = "آمتیست، یاقوت کبود روشن",
-                cosmicGemEn = "Amethyst, Blue Spinel",
-                cosmicMetalFa = "اورانیوم، پلاتین",
-                cosmicMetalEn = "Platinum, Electrum",
-                cosmicColorFa = "نیلی برق‌آسا، فیروزه‌ای متالیک",
-                cosmicColorEn = "Electric Indigo, Metallic Cyan",
-                planetaryDayFa = "شنبه",
-                planetaryDayEn = "Saturday",
-                esotericSummaryFa = "جریان امواج آگاهی نوین، پیوند جهان‌ها و شکستن قالب‌های مرسوم با بینش آینده‌نگر.",
-                esotericSummaryEn = "Innovative cosmic consciousness, unconventional frequencies, and visionary liberation."
-            )
-            else -> CosmicProfile( // 12 or 0
-                zodiacNumber = 12,
-                zodiacNameFa = "حوت (ماهی)",
-                zodiacNameEn = "Pisces (The Fish)",
-                zodiacSymbol = "♓",
-                elementFa = "آب (مائی)",
-                elementEn = "Water",
-                rulingPlanetFa = "مشتری (برجیس)",
-                rulingPlanetEn = "Jupiter",
-                planetSymbol = "♃",
-                temperamentFa = "سرد و تر (بلغم)",
-                temperamentEn = "Cold & Moist (Phlegmatic)",
-                cosmicGemFa = "یشم، سنگ ماه، مرجان",
-                cosmicGemEn = "Jade, Bloodstone, Coral",
-                cosmicMetalFa = "قلع، نقره سفید",
-                cosmicMetalEn = "Tin, White Silver",
-                cosmicColorFa = "سبز دریایی، لاجوردی ملایم",
-                cosmicColorEn = "Sea Green, Soft Aquamarine",
-                planetaryDayFa = "پنج‌شنبه",
-                planetaryDayEn = "Thursday",
-                esotericSummaryFa = "دریای وحدت کیهانی، انحلال در فرکانس کل هستی و تخیل شهودی ماورایی.",
-                esotericSummaryEn = "Universal oceanic dissolution, transcendent intuition, and mystical unity."
-            )
-        }
+        // داده برج فقط در TraditionalZodiac نگهداری می‌شود تا همه صفحه‌ها یکسان باشند؛
+        // فلز هم همان فلز سنتی کوکب حاکم است.
+        val p = TraditionalZodiac.fromAbjadSum(sum)
+        return CosmicProfile(
+            zodiacNumber = p.signNumber,
+            zodiacNameFa = p.cosmicNameFa,
+            zodiacNameEn = p.cosmicNameEn,
+            zodiacSymbol = p.signSymbol,
+            elementFa = p.cosmicElementFa,
+            elementEn = p.elementEn,
+            rulingPlanetFa = p.cosmicPlanetFa,
+            rulingPlanetEn = p.cosmicPlanetEn,
+            planetSymbol = p.planetSymbol,
+            temperamentFa = p.cosmicTemperamentFa,
+            temperamentEn = p.cosmicTemperamentEn,
+            cosmicGemFa = p.gemFa,
+            cosmicGemEn = p.gemEn,
+            cosmicMetalFa = p.metalFa,
+            cosmicMetalEn = p.metalEn,
+            cosmicColorFa = p.colorFa,
+            cosmicColorEn = p.colorEn,
+            planetaryDayFa = p.dayFa,
+            planetaryDayEn = p.dayEn,
+            esotericSummaryFa = p.cosmicSummaryFa,
+            esotericSummaryEn = p.cosmicSummaryEn
+        )
     }
 
     /**

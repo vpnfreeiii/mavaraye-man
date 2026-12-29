@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.BirthProfile
 import com.example.engine.InterpretationEngine
+import com.example.engine.JalaliCalendar
+import com.example.engine.TraditionalZodiac
 import com.example.model.NatalChartResult
 import com.example.model.PlanetPosition
 import com.example.ui.theme.CosmicGold
@@ -105,9 +107,7 @@ private val WheelEarth = Color(0xFF4CAF50)
 private val WheelAir = Color(0xFFF2C94C)
 private val WheelWater = Color(0xFF4C8CE2)
 
-private val ZODIAC_GLYPHS = listOf(
-    "♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"
-)
+private val ZODIAC_GLYPHS = TraditionalZodiac.SIGN_SYMBOLS
 
 private fun elementColor(signIndex: Int): Color = when (signIndex % 4) {
     0 -> WheelFire
@@ -141,77 +141,6 @@ private fun isValidGregorianDate(year: Int, month: Int, day: Int): Boolean {
     return day in 1..maxDay
 }
 
-/** تبدیل دقیق تاریخ شمسی و میلادی */
-private object JalaliConverter {
-
-    fun toJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
-        val gdm = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
-        val safeGm = gm.coerceIn(1, 12)
-        val gy2 = if (safeGm > 2) gy + 1 else gy
-        var days = 355666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 +
-            (gy2 + 399) / 400 + gd + gdm[safeGm - 1]
-        var jy = -1595 + 33 * (days / 12053)
-        days %= 12053
-        jy += 4 * (days / 1461)
-        days %= 1461
-        if (days > 365) {
-            jy += (days - 1) / 365
-            days = (days - 1) % 365
-        }
-        val jm: Int
-        val jd: Int
-        if (days < 186) {
-            jm = 1 + days / 31
-            jd = 1 + days % 31
-        } else {
-            jm = 7 + (days - 186) / 30
-            jd = 1 + (days - 186) % 30
-        }
-        return Triple(jy, jm, jd)
-    }
-
-    fun toGregorian(jy: Int, jm: Int, jd: Int): Triple<Int, Int, Int> {
-        val y = jy + 1595
-        var days = -355668 + 365 * y + (y / 33) * 8 + ((y % 33) + 3) / 4 + jd +
-            (if (jm < 7) (jm - 1) * 31 else (jm - 7) * 30 + 186)
-        var gy = 400 * (days / 146097)
-        days %= 146097
-        if (days > 36524) {
-            days--
-            gy += 100 * (days / 36524)
-            days %= 36524
-            if (days >= 365) days++
-        }
-        gy += 4 * (days / 1461)
-        days %= 1461
-        if (days > 365) {
-            gy += (days - 1) / 365
-            days = (days - 1) % 365
-        }
-        var gd = days + 1
-        val leap = (gy % 4 == 0 && gy % 100 != 0) || gy % 400 == 0
-        val months = intArrayOf(0, 31, if (leap) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        var gm = 0
-        while (gm < 13 && gd > months[gm]) {
-            gd -= months[gm]
-            gm++
-        }
-        return Triple(gy, gm, gd)
-    }
-
-    fun isValidJalali(jy: Int, jm: Int, jd: Int): Boolean {
-        if (jy !in 1200..1500) return false
-        if (jm !in 1..12) return false
-        val maxDay = if (jm <= 6) 31 else 30
-        if (jd !in 1..maxDay) return false
-        if (jm == 12 && jd == 30) {
-            val g = toGregorian(jy, jm, jd)
-            return toJalali(g.first, g.second, g.third) == Triple(jy, jm, jd)
-        }
-        return true
-    }
-}
-
 @Composable
 fun BirthChartScreen(
     viewModel: CosmicViewModel,
@@ -238,7 +167,7 @@ fun BirthChartScreen(
     var monthText by remember(month) { mutableStateOf(month.toString()) }
     var dayText by remember(day) { mutableStateOf(day.toString()) }
 
-    val jNow = remember(year, month, day) { JalaliConverter.toJalali(year, month, day) }
+    val jNow = remember(year, month, day) { JalaliCalendar.toJalali(year, month, day) }
     var jYearText by remember(jNow) { mutableStateOf(jNow.first.toString()) }
     var jMonthText by remember(jNow) { mutableStateOf(jNow.second.toString()) }
     var jDayText by remember(jNow) { mutableStateOf(jNow.third.toString()) }
@@ -257,8 +186,8 @@ fun BirthChartScreen(
         val jd = normalizeDigits(ds).toIntOrNull()
         if (jy == null || jm == null || jd == null || jy < 1200) {
             dateError = null
-        } else if (JalaliConverter.isValidJalali(jy, jm, jd)) {
-            val g = JalaliConverter.toGregorian(jy, jm, jd)
+        } else if (JalaliCalendar.isValidJalali(jy, jm, jd)) {
+            val g = JalaliCalendar.toGregorian(jy, jm, jd)
             viewModel.updateBirthDate(g.first, g.second, g.third)
             dateError = null
         } else {
@@ -375,7 +304,7 @@ fun BirthChartScreen(
                         label = if (isFa) "شمسی" else "Jalali (Solar)",
                         selected = isJalaliMode,
                         onClick = {
-                            val t = JalaliConverter.toJalali(year, month, day)
+                            val t = JalaliCalendar.toJalali(year, month, day)
                             jYearText = t.first.toString()
                             jMonthText = t.second.toString()
                             jDayText = t.third.toString()
@@ -848,7 +777,7 @@ private fun ProfileChip(
     }
 
     val dateLabel = if (isFa) {
-        val jalali = JalaliConverter.toJalali(
+        val jalali = JalaliCalendar.toJalali(
             profile.year,
             profile.month,
             profile.day

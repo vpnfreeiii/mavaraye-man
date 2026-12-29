@@ -28,20 +28,14 @@ import kotlin.math.tan
  */
 object NatalChartEngine {
 
-    private val ZODIAC_SIGNS = listOf(
-        Triple("حمل", "Aries", "♈"),
-        Triple("ثور", "Taurus", "♉"),
-        Triple("جوزا", "Gemini", "♊"),
-        Triple("سرطان", "Cancer", "♋"),
-        Triple("اسد", "Leo", "♌"),
-        Triple("سنبله", "Virgo", "♍"),
-        Triple("میزان", "Libra", "♎"),
-        Triple("عقرب", "Scorpio", "♏"),
-        Triple("قوس", "Sagittarius", "♐"),
-        Triple("جدی", "Capricorn", "♑"),
-        Triple("دلو", "Aquarius", "♒"),
-        Triple("حوت", "Pisces", "♓")
-    )
+    // نام و نماد برج‌ها از جدول واحد TraditionalZodiac می‌آید
+    private val ZODIAC_SIGNS = TraditionalZodiac.SIGN_NAMES_FA.indices.map { i ->
+        Triple(
+            TraditionalZodiac.SIGN_NAMES_FA[i],
+            TraditionalZodiac.SIGN_NAMES_EN[i],
+            TraditionalZodiac.SIGN_SYMBOLS[i]
+        )
+    }
 
     private const val DEG = PI / 180.0
 
