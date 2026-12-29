@@ -637,7 +637,9 @@ object AbjadEngine {
                     cosmicEnergyEn = p.energyEn,
                     energyRating = p.rating,
                     recommendedActivitiesFa = p.activitiesFa,
-                    recommendedActivitiesEn = p.activitiesEn
+                    recommendedActivitiesEn = p.activitiesEn,
+                    startMinutes = start,
+                    endMinutes = end
                 )
             )
         }
@@ -666,7 +668,9 @@ object AbjadEngine {
                     cosmicEnergyEn = p.energyEn,
                     energyRating = p.rating,
                     recommendedActivitiesFa = p.activitiesFa,
-                    recommendedActivitiesEn = p.activitiesEn
+                    recommendedActivitiesEn = p.activitiesEn,
+                    startMinutes = start,
+                    endMinutes = end
                 )
             )
         }

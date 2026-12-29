@@ -411,7 +411,14 @@ fun PlanetaryHoursScreen(
                             CurrentHourProgress(
                                 hour = active,
                                 color = color,
-                                isFa = isFa
+                                isFa = isFa,
+                                timezoneOffsetHours = if (
+                                    locationLabel.isNotEmpty()
+                                ) {
+                                    3.5
+                                } else {
+                                    null
+                                }
                             )
                         }
                     }
@@ -690,44 +697,48 @@ private fun PulsingDot(color: Color, size: androidx.compose.ui.unit.Dp = 8.dp) {
 }
 
 /**
- * Display-only progress through the current planetary hour, derived
- * from its HH:mm start/end strings (handles crossing midnight).
- * The fill springs in; the percent counts up.
+ * Live countdown to the end of the current planetary hour, ticking
+ * every second. Uses the exact start/end minutes from the engine, so
+ * it follows the selected location (GPS or manual city) precisely.
+ * A manually picked Iranian city counts down on Tehran time.
  */
 @Composable
 private fun CurrentHourProgress(
     hour: PlanetaryHour,
     color: Color,
-    isFa: Boolean
+    isFa: Boolean,
+    timezoneOffsetHours: Double? = null
 ) {
     val palette = LocalCosmicPalette.current
-    val progress = remember(hour.startTime, hour.endTime) {
-        fun minutesOf(time: String): Int? {
-            val parts = time.split(":")
-            if (parts.size != 2) return null
-            val h = parts[0].trim().toIntOrNull() ?: return null
-            val m = parts[1].trim().toIntOrNull() ?: return null
-            return h * 60 + m
-        }
-        val start = minutesOf(hour.startTime)
-        val end = minutesOf(hour.endTime)
-        if (start == null || end == null) {
-            0f
-        } else {
-            val nowCalendar = Calendar.getInstance()
-            var now = nowCalendar.get(Calendar.HOUR_OF_DAY) * 60 +
-                nowCalendar.get(Calendar.MINUTE)
-            var endAdjusted = end
-            if (endAdjusted <= start) endAdjusted += 24 * 60
-            if (now < start) now += 24 * 60
-            ((now - start).toFloat() / (endAdjusted - start).toFloat())
-                .coerceIn(0f, 1f)
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(hour.startMinutes, hour.endMinutes) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(1000)
         }
     }
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = CosmicMotion.entranceSpring,
-        label = "currentHourProgress"
+
+    val offsetHours = timezoneOffsetHours
+        ?: (java.util.TimeZone.getDefault()
+            .getOffset(nowMillis) / 3600000.0)
+    // Minutes after local midnight at the selected location.
+    val utcMinutes = (nowMillis / 60000.0) % 1440.0
+    var nowMinutes = utcMinutes + offsetHours * 60.0
+    nowMinutes = ((nowMinutes % 1440.0) + 1440.0) % 1440.0
+    // Night hours can end after midnight (endMinutes > 1440).
+    if (nowMinutes < hour.startMinutes - 720.0) nowMinutes += 1440.0
+
+    val totalSeconds = ((hour.endMinutes - hour.startMinutes) * 60.0)
+        .coerceAtLeast(1.0)
+    val remainingSeconds = ((hour.endMinutes - nowMinutes) * 60.0)
+        .coerceIn(0.0, totalSeconds)
+    val progress = (1.0 - remainingSeconds / totalSeconds)
+        .toFloat().coerceIn(0f, 1f)
+
+    val rem = remainingSeconds.toInt()
+    val countdown = String.format(
+        java.util.Locale.US, "%02d:%02d:%02d",
+        rem / 3600, (rem % 3600) / 60, rem % 60
     )
 
     Row(
@@ -743,7 +754,7 @@ private fun CurrentHourProgress(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
+                    .fillMaxWidth(progress)
                     .height(8.dp)
                     .clip(CircleShape)
                     .background(
@@ -754,16 +765,22 @@ private fun CurrentHourProgress(
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
-        AnimatedCountText(
-            value = (progress * 100).toInt(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = palette.primary,
-            format = { counted -> if (isFa) "$counted٪" else "$counted%" }
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = countdown,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = palette.primary
+            )
+            Text(
+                text = if (isFa) "تا پایان ساعت" else "left",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 9.sp
+            )
+        }
     }
 }
-
 
 /** Tiny glass pill for location actions; readable in every theme. */
 @Composable
