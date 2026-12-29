@@ -600,6 +600,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     fun setDeviceLocation(latitude: Double, longitude: Double) {
         _deviceLocation.value = latitude to longitude
         _locationLabel.value = ""
+        _locationLabel.value = ""
         repository.saveLastLocation(latitude, longitude, "")
         refreshPlanetaryHours()
     }
@@ -617,7 +618,10 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         val city = _selectedCity.value
         _planetaryHours.value = when {
             gps != null -> AbjadEngine.calculatePlanetaryHours(
-                Calendar.getInstance(), gps.first, gps.second
+                Calendar.getInstance(), gps.first, gps.second,
+                // A manually picked Iranian city keeps Tehran time even
+                // if the device clock/timezone is somewhere else.
+                timezoneOffsetHours = if (_locationLabel.value.isNotEmpty()) 3.5 else null
             )
             city != null -> AbjadEngine.calculatePlanetaryHours(
                 Calendar.getInstance(), city.latitude, city.longitude

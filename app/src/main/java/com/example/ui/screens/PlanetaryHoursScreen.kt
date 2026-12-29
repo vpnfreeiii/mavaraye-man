@@ -156,7 +156,11 @@ fun PlanetaryHoursScreen(
 
     val sunToday = remember(deviceLocation, selectedCity, globalRefreshKey, planetaryHours) {
         val cal = Calendar.getInstance()
-        val tz = cal.timeZone.getOffset(cal.timeInMillis) / 3600000.0
+        val tz = if (locationLabel.isNotEmpty()) {
+            3.5
+        } else {
+            cal.timeZone.getOffset(cal.timeInMillis) / 3600000.0
+        }
         SunTimes.forDate(
             cal,
             deviceLocation?.first ?: selectedCity?.latitude

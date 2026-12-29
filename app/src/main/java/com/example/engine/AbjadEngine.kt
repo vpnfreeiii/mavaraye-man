@@ -530,7 +530,8 @@ object AbjadEngine {
         // Real sunrise/sunset for the place (default Bandar Deylam).
         // The astrological day starts at sunrise: before sunrise we are
         // still in the previous day's night hours, ruled by yesterday.
-        val tzOffsetHours = calendar.timeZone.getOffset(calendar.timeInMillis) / 3600000.0
+        val tzOffsetHours = timezoneOffsetHours
+            ?: calendar.timeZone.getOffset(calendar.timeInMillis) / 3600000.0
         val nowMinutes = calendar.get(Calendar.HOUR_OF_DAY) * 60.0 +
             calendar.get(Calendar.MINUTE) + calendar.get(Calendar.SECOND) / 60.0
         val todaySun = SunTimes.forDate(calendar, latitude, longitude, tzOffsetHours)
