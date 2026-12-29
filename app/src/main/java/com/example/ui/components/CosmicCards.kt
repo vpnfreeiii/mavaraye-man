@@ -98,13 +98,8 @@ fun GlassCard(
                 Modifier
             }
         )
-        .shadow(
-            elevation = if (dark) 4.dp else 3.dp,
-            shape = CardShape,
-            ambientColor = palette.secondary.copy(alpha = 0.20f),
-            spotColor = palette.secondary.copy(alpha = 0.20f)
-        )
         .clip(CardShape)
+        .background(palette.surface.copy(alpha = if (dark) 0.62f else 0.88f))
         .background(glassBrush)
         .border(width = 1.dp, brush = borderBrush, shape = CardShape)
 
@@ -275,12 +270,6 @@ fun SectionHeader(
                         scaleY = chipScale
                         alpha = chipAlpha.coerceIn(0f, 1f)
                     }
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(13.dp),
-                        ambientColor = palette.secondary.copy(alpha = 0.4f),
-                        spotColor = palette.secondary.copy(alpha = 0.4f)
-                    )
                     .clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(palette.actionGradient))
                     .border(
@@ -374,12 +363,6 @@ fun GlyphBadge(
     Box(
         modifier = modifier
             .size(size)
-            .shadow(
-                elevation = 6.dp,
-                shape = CircleShape,
-                ambientColor = (color ?: palette.secondary).copy(alpha = 0.4f),
-                spotColor = (color ?: palette.secondary).copy(alpha = 0.4f)
-            )
             .clip(CircleShape)
             .background(fillBrush)
             .border(width = 1.5.dp, brush = ringBrush, shape = CircleShape),
