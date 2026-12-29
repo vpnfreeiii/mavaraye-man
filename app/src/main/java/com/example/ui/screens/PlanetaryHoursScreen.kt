@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import kotlinx.coroutines.delay
 import androidx.core.content.ContextCompat
+import com.example.engine.IranCities
 import com.example.engine.SunTimes
 import com.example.model.PlanetaryHour
 import com.example.ui.components.AnimatedCountText
@@ -782,26 +783,6 @@ private fun SmallLocationChip(
     }
 }
 
-private data class PresetCity(
-    val nameFa: String,
-    val nameEn: String,
-    val latitude: Double,
-    val longitude: Double
-)
-
-private val PRESET_CITIES = listOf(
-    PresetCity("بندر دیلم", "Bandar Deylam", 30.05, 50.27),
-    PresetCity("تهران", "Tehran", 35.6892, 51.3890),
-    PresetCity("شیراز", "Shiraz", 29.5918, 52.5837),
-    PresetCity("مشهد", "Mashhad", 36.2605, 59.6168),
-    PresetCity("اصفهان", "Isfahan", 32.6546, 51.6680),
-    PresetCity("تبریز", "Tabriz", 38.0962, 46.2738),
-    PresetCity("اهواز", "Ahvaz", 31.3183, 48.6706),
-    PresetCity("بندرعباس", "Bandar Abbas", 27.1832, 56.2666),
-    PresetCity("کرمان", "Kerman", 30.2907, 57.0679),
-    PresetCity("رشت", "Rasht", 37.2808, 49.5832)
-)
-
 /**
  * Offline manual location: preset city chips plus typed coordinates.
  * Works with no internet at all; the choice is saved as the last
@@ -815,12 +796,40 @@ private fun ManualLocationPanel(
 ) {
     var latText by remember { mutableStateOf("") }
     var lonText by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    val filteredCities = remember(query) {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            IranCities.ALL.take(12)
+        } else {
+            IranCities.ALL.filter { city ->
+                city.nameFa.contains(q) ||
+                    city.nameEn.contains(q, ignoreCase = true)
+            }.take(24)
+        }
+    }
     Column {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = {
+                Text(
+                    if (isFa) {
+                        "جستجوی شهر (${IranCities.ALL.size} شهر ایران)"
+                    } else {
+                        "Search city (${IranCities.ALL.size} Iranian cities)"
+                    }
+                )
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            PRESET_CITIES.forEach { city ->
+            filteredCities.forEach { city ->
                 SmallLocationChip(
                     text = if (isFa) city.nameFa else city.nameEn,
                     palette = palette,
