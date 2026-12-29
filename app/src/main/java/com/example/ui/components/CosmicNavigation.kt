@@ -80,6 +80,7 @@ fun CosmicTopBar(
     currentNav: AppNavDestination,
     onOpenDrawer: () -> Unit,
     onGlobalRefresh: () -> Unit,
+    onResetBirthChart: () -> Unit = {},
     onToggleLanguage: () -> Unit,
     onToggleDarkMode: () -> Unit
 ) {
@@ -148,6 +149,38 @@ fun CosmicTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // Reset chip: only on Birth Chart, same spot as refresh.
+                    if (currentNav == AppNavDestination.BIRTH_CHART) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(palette.primary.copy(alpha = 0.16f))
+                                .border(
+                                    width = 1.dp,
+                                    color = palette.primary.copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .clickable(onClick = onResetBirthChart)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("birth_chart_reset_button"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = palette.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isPersian) "ریست" else "Reset",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
                     // Single Global Refresh Button: ONLY visible on Tiamnesis Calendar / Planetary Hours tab
                     if (currentNav == AppNavDestination.PLANETARY_HOURS) {
                         IconButton(
