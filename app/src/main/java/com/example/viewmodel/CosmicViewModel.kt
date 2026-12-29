@@ -133,6 +133,18 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     private val _planetaryHours = MutableStateFlow<List<PlanetaryHour>>(emptyList())
     val planetaryHours: StateFlow<List<PlanetaryHour>> = _planetaryHours.asStateFlow()
 
+    // Last known GPS/manual location; must be initialized before init.
+    private val _deviceLocation = MutableStateFlow<Pair<Double, Double>?>(
+        repository.loadLastLocation()?.let { it.first to it.second }
+    )
+    val deviceLocation: StateFlow<Pair<Double, Double>?> = _deviceLocation.asStateFlow()
+
+    private val _locationLabel = MutableStateFlow(
+        repository.loadLastLocation()?.third ?: ""
+    )
+    val locationLabel: StateFlow<String> = _locationLabel.asStateFlow()
+
+
     // --- History State ---
     private val _historyItems = MutableStateFlow<List<CalculationHistoryItem>>(emptyList())
     val historyItems: StateFlow<List<CalculationHistoryItem>> = _historyItems.asStateFlow()
@@ -585,16 +597,6 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     // --- Planetary Hours ---
     // Device GPS location, when the user grants it. Takes priority
     // over the birth-chart city; Bandar Deylam is the fallback.
-    private val _deviceLocation = MutableStateFlow<Pair<Double, Double>?>(
-        repository.loadLastLocation()?.let { it.first to it.second }
-    )
-    val deviceLocation: StateFlow<Pair<Double, Double>?> = _deviceLocation.asStateFlow()
-
-    private val _locationLabel = MutableStateFlow(
-        repository.loadLastLocation()?.third ?: ""
-    )
-    val locationLabel: StateFlow<String> = _locationLabel.asStateFlow()
-
     fun setDeviceLocation(latitude: Double, longitude: Double) {
         _deviceLocation.value = latitude to longitude
         _locationLabel.value = ""
