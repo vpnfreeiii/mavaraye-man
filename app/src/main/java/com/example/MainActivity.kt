@@ -264,14 +264,23 @@ fun CosmicApp(
                                                     val pillWidth = tabPositions[from].width +
                                                         (tabPositions[to].width -
                                                             tabPositions[from].width) * fraction
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .offset(x = left)
-                                                            .width(pillWidth)
-                                                            .height(3.dp)
-                                                            .clip(RoundedCornerShape(2.dp))
-                                                            .background(palette.primary)
-                                                    )
+                                                    // The indicator slot fills the
+                                                    // whole tab row, so pin the
+                                                    // 3dp line to the bottom;
+                                                    // otherwise it stretches into
+                                                    // a solid gold block covering
+                                                    // the selected tab label.
+                                                    Box(modifier = Modifier.fillMaxSize()) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.BottomStart)
+                                                                .offset(x = left)
+                                                                .width(pillWidth)
+                                                                .height(3.dp)
+                                                                .clip(RoundedCornerShape(2.dp))
+                                                                .background(palette.primary)
+                                                        )
+                                                    }
                                                 }
                                             },
                                             divider = {},
