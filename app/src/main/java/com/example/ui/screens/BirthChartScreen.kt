@@ -256,52 +256,6 @@ fun BirthChartScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    val palette = LocalCosmicPalette.current
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.primary.copy(alpha = 0.16f))
-                            .border(
-                                1.dp,
-                                palette.primary.copy(alpha = 0.55f),
-                                CircleShape
-                            )
-                            .clickable {
-                                viewModel.resetBirthChart()
-                                yearText = "2000"
-                                monthText = "6"
-                                dayText = "21"
-                                val t = JalaliCalendar.toJalali(2000, 6, 21)
-                                jYearText = t.first.toString()
-                                jMonthText = t.second.toString()
-                                jDayText = t.third.toString()
-                                hourText = "12"
-                                minuteText = "0"
-                                dateError = null
-                            }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = null,
-                            tint = palette.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isFa) "ریست" else "Reset",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
             }
         }
 

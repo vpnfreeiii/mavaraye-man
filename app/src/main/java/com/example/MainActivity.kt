@@ -173,6 +173,7 @@ fun CosmicApp(
                             }
                         },
                         onGlobalRefresh = { viewModel.triggerGlobalRefresh() },
+                        onResetBirthChart = { viewModel.resetBirthChart() },
                         onToggleLanguage = { viewModel.toggleLanguage() },
                         onToggleDarkMode = { viewModel.toggleDarkMode() }
                     )
