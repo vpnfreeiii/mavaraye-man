@@ -583,14 +583,27 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Planetary Hours ---
+    // Device GPS location, when the user grants it. Takes priority
+    // over the birth-chart city; Bandar Deylam is the fallback.
+    private val _deviceLocation = MutableStateFlow<Pair<Double, Double>?>(null)
+    val deviceLocation: StateFlow<Pair<Double, Double>?> = _deviceLocation.asStateFlow()
+
+    fun setDeviceLocation(latitude: Double, longitude: Double) {
+        _deviceLocation.value = latitude to longitude
+        refreshPlanetaryHours()
+    }
+
     fun refreshPlanetaryHours() {
+        val gps = _deviceLocation.value
         val city = _selectedCity.value
-        _planetaryHours.value = if (city != null) {
-            AbjadEngine.calculatePlanetaryHours(
+        _planetaryHours.value = when {
+            gps != null -> AbjadEngine.calculatePlanetaryHours(
+                Calendar.getInstance(), gps.first, gps.second
+            )
+            city != null -> AbjadEngine.calculatePlanetaryHours(
                 Calendar.getInstance(), city.latitude, city.longitude
             )
-        } else {
-            AbjadEngine.calculatePlanetaryHours(Calendar.getInstance())
+            else -> AbjadEngine.calculatePlanetaryHours(Calendar.getInstance())
         }
     }
 
