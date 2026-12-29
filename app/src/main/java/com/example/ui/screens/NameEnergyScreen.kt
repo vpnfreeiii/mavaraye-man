@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.scaleIn
@@ -175,11 +174,6 @@ private fun EnergyCheckerAndLibraryTab(
 
     val palette = LocalCosmicPalette.current
     var searchFocused by remember { mutableStateOf(false) }
-    val searchGlow by animateDpAsState(
-        targetValue = if (searchFocused) 12.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
-        label = "energySearchGlow"
-    )
     val searchIconTint by animateColorAsState(
         targetValue = if (searchFocused) {
             palette.primary
@@ -209,12 +203,6 @@ private fun EnergyCheckerAndLibraryTab(
                 colors = fieldColors,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(
-                        elevation = searchGlow,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = palette.primary.copy(alpha = 0.55f),
-                        spotColor = palette.primary.copy(alpha = 0.55f)
-                    )
                     .onFocusChanged { searchFocused = it.isFocused }
                     .testTag("input_energy_search"),
                 shape = RoundedCornerShape(16.dp)
@@ -494,12 +482,6 @@ private fun ReverseAbjadFinderTab(
     )
 
     val palette = LocalCosmicPalette.current
-    var targetFocused by remember { mutableStateOf(false) }
-    val targetGlow by animateDpAsState(
-        targetValue = if (targetFocused) 12.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
-        label = "reverseTargetGlow"
-    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         AnimatedEntrance(delayMillis = 60, modifier = Modifier.fillMaxWidth()) {
@@ -556,13 +538,6 @@ private fun ReverseAbjadFinderTab(
                         colors = fieldColors,
                         modifier = Modifier
                             .weight(1f)
-                            .shadow(
-                                elevation = targetGlow,
-                                shape = RoundedCornerShape(14.dp),
-                                ambientColor = palette.primary.copy(alpha = 0.55f),
-                                spotColor = palette.primary.copy(alpha = 0.55f)
-                            )
-                            .onFocusChanged { targetFocused = it.isFocused }
                             .testTag("input_reverse_target"),
                         shape = RoundedCornerShape(14.dp)
                     )

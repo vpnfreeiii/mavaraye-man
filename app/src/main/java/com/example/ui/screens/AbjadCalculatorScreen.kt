@@ -882,18 +882,6 @@ private fun TemperamentMonthChip(
                 scaleY = selectedScale
             }
             .pressScale(pressed, pressedScale = 0.93f)
-            .then(
-                if (selected) {
-                    Modifier.shadow(
-                        elevation = 7.dp,
-                        shape = RoundedCornerShape(14.dp),
-                        ambientColor = elementColor.copy(alpha = 0.55f),
-                        spotColor = elementColor.copy(alpha = 0.55f)
-                    )
-                } else {
-                    Modifier
-                }
-            )
             .clip(RoundedCornerShape(14.dp))
             .background(backgroundColor)
             .border(
