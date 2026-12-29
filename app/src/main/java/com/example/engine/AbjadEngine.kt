@@ -525,7 +525,8 @@ object AbjadEngine {
     fun calculatePlanetaryHours(
         calendar: Calendar = Calendar.getInstance(),
         latitude: Double = SunTimes.DEFAULT_LATITUDE,
-        longitude: Double = SunTimes.DEFAULT_LONGITUDE
+        longitude: Double = SunTimes.DEFAULT_LONGITUDE,
+        timezoneOffsetHours: Double? = null
     ): List<PlanetaryHour> {
         // Real sunrise/sunset for the place (default Bandar Deylam).
         // The astrological day starts at sunrise: before sunrise we are
