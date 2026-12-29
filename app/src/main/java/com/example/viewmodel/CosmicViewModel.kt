@@ -221,7 +221,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     // --- Calculator Actions ---
     fun onCalcNameChanged(name: String) {
         _calcNameInput.value = name
-        if (name.isBlank()) {
+        if (name.none { it.isLetter() }) {
             _calculationResult.value = null
             cancelPendingSave("ABJAD")
         } else {
@@ -238,7 +238,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
 
     fun calculateAbjad() {
         val name = _calcNameInput.value.trim()
-        if (name.isBlank()) return
+        if (name.none { it.isLetter() }) return
 
         val mother = _calcMotherInput.value.trim().ifBlank { null }
         val result = AbjadEngine.calculateAbjad(name, mother, _settings.value)
@@ -426,6 +426,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         _profiles.value = profileRepository.deleteProfile(id)
         if (_activeProfileId.value == id) {
             _activeProfileId.value = null
+            profileRepository.saveSession(null)
         }
     }
 
@@ -531,7 +532,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         _compatPerson2.value = p2
         _compatMother2.value = m2
 
-        if (p1.isNotBlank() && m1.isNotBlank() && p2.isNotBlank() && m2.isNotBlank()) {
+        if (listOf(p1, m1, p2, m2).all { value -> value.any { it.isLetter() } }) {
             val result = AbjadEngine.calculateCompatibility(p1, m1, p2, m2, _settings.value)
             _compatResult.value = result
             scheduleHistorySave("COMPATIBILITY") { buildCompatHistoryItem() }

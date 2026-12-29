@@ -86,6 +86,9 @@ class ProfileRepository(context: Context) {
     fun deleteProfile(id: String): List<BirthProfile> {
         val remaining = loadProfiles().filter { it.id != id }
         writeProfiles(remaining)
+        if (loadSession()?.id == id) {
+            saveSession(null)
+        }
         return remaining
     }
 

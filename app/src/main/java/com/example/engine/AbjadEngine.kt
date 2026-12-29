@@ -262,7 +262,9 @@ object AbjadEngine {
         var profile: CosmicProfile? = null
 
         val cleanMother = motherName?.trim()
-        if (!cleanMother.isNullOrEmpty()) {
+        if (!cleanMother.isNullOrEmpty() && breakdowns.isNotEmpty() &&
+            cleanMother.any { isCalculable(it) }
+        ) {
             motherKabir = calculateSingleNameKabir(cleanMother, settings)
             val combined = kabirSum + motherKabir
             totalCombinedKabir = combined
@@ -714,6 +716,14 @@ object AbjadEngine {
             baseScore = 65
             dynamicFa = "باد و خاک: سیال در برابر ثابت (نیازمند انطباق ریتم‌های درونی)"
             dynamicEn = "Air & Earth: Fluid vs. Fixed (Requires complementary pacing)"
+        } else if ((e1 == "Fire" && e2 == "Earth") || (e1 == "Earth" && e2 == "Fire")) {
+            baseScore = 72
+            dynamicFa = "آتش و خاک: شور و حرکت در کنار ثبات و ماندگاری (نیازمند تعادل میان شتاب و صبر)"
+            dynamicEn = "Fire & Earth: Drive beside stability (Needs balance between momentum and patience)"
+        } else if ((e1 == "Air" && e2 == "Water") || (e1 == "Water" && e2 == "Air")) {
+            baseScore = 70
+            dynamicFa = "باد و آب: اندیشه و جریان در کنار احساس و عمق (نیازمند گفت‌وگوی روشن و همدلی)"
+            dynamicEn = "Air & Water: Thought and flow beside feeling and depth (Needs clear dialogue and empathy)"
         }
 
         // Esoteric remainder modulation (combinedTotal % 5 in classical compatibility)

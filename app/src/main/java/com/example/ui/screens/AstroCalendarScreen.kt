@@ -1148,7 +1148,14 @@ private fun DateJumpCard(
                                 null
                             }
                         } else {
-                            if (y in 1900..2100 && m in 1..12 && d in 1..31) {
+                            val leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+                            val maxDay = when (m) {
+                                1, 3, 5, 7, 8, 10, 12 -> 31
+                                4, 6, 9, 11 -> 30
+                                2 -> if (leap) 29 else 28
+                                else -> 0
+                            }
+                            if (y in 1900..2100 && d in 1..maxDay) {
                                 Triple(y, m, d)
                             } else {
                                 null
@@ -2011,7 +2018,7 @@ private fun twoDigits(value: Int): String {
 
 private fun persianWeekday(dayOfWeek: Int): String {
     return when (dayOfWeek) {
-        Calendar        Calendar.SATURDAY -> "شنبه"
+        Calendar.SATURDAY -> "شنبه"
         Calendar.SUNDAY -> "یکشنبه"
         Calendar.MONDAY -> "دوشنبه"
         Calendar.TUESDAY -> "سه‌شنبه"
