@@ -84,7 +84,6 @@ import com.example.engine.JalaliCalendar
 import com.example.engine.ThreeNameAbjad
 import com.example.engine.TraditionalZodiac
 import com.example.ui.components.AnimatedEntrance
-import com.example.ui.components.ChannelLogo
 import com.example.ui.components.CosmicMotion
 import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
@@ -441,10 +440,6 @@ fun AbjadCalculatorScreen(
                                     animateRotation = true
                                 )
                             }
-                            ChannelLogo(
-                                size = 52.dp,
-                                modifier = Modifier.align(Alignment.BottomEnd)
-                            )
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
