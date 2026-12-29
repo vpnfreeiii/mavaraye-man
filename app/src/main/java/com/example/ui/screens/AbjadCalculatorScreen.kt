@@ -3,6 +3,9 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -14,8 +17,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +64,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -63,15 +77,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.example.engine.BirthElement
 import com.example.engine.BirthTemperament
 import com.example.engine.JalaliCalendar
 import com.example.engine.ThreeNameAbjad
 import com.example.engine.TraditionalZodiac
 import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.ChannelLogo
+import com.example.ui.components.CosmicMotion
+import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
 import com.example.ui.components.LetterBreakdownCard
+import com.example.ui.components.pressScale
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.ThreeNameResultCard
 import com.example.ui.components.TraditionalZodiacCard
@@ -80,6 +99,7 @@ import com.example.ui.theme.ElementAir
 import com.example.ui.theme.ElementEarth
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.ElementWater
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.viewmodel.CosmicViewModel
 
 @Composable
@@ -332,8 +352,20 @@ fun AbjadCalculatorScreen(
         // نتایج
         AnimatedVisibility(
             visible = calculationResult != null,
-            enter = fadeIn() + expandVertically() + slideInVertically { it / 10 },
-            exit = fadeOut() + shrinkVertically()
+            enter = fadeIn(CosmicMotion.entranceSpring) +
+                expandVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.82f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) +
+                slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.78f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) { it / 10 },
+            exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
         ) {
             calculationResult?.let { res ->
                 val zodiacBase = res.totalCombinedKabir
@@ -360,7 +392,22 @@ fun AbjadCalculatorScreen(
                     }
 
                     if (zodiac != null && zodiacBase != null) {
+                        var wheelRevealed by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { wheelRevealed = true }
+                        val wheelProgress by animateFloatAsState(
+                            targetValue = if (wheelRevealed) 1f else 0f,
+                            animationSpec = CosmicMotion.entranceSpring,
+                            label = "zodiacWheelReveal"
+                        )
                         AnimatedEntrance(delayMillis = 180, modifier = Modifier.fillMaxWidth()) {
+                          Box(
+                            modifier = Modifier.graphicsLayer {
+                                val p = wheelProgress.coerceIn(0f, 1.15f)
+                                scaleX = 0.92f + 0.08f * p
+                                scaleY = 0.92f + 0.08f * p
+                                rotationZ = (1f - p) * -5f
+                            }
+                          ) {
                             TraditionalZodiacCard(
                                 profile = zodiac,
                                 personName = res.inputName,
@@ -368,6 +415,7 @@ fun AbjadCalculatorScreen(
                                 zodiacBaseSum = zodiacBase,
                                 isPersian = isFa
                             )
+                          }
                         }
                     }
                 }
@@ -386,10 +434,18 @@ fun AbjadCalculatorScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        ZodiacWheel(
-                            modifier = Modifier.size(168.dp),
-                            animateRotation = true
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Floaty(amplitude = 6f) {
+                                ZodiacWheel(
+                                    modifier = Modifier.size(168.dp),
+                                    animateRotation = true
+                                )
+                            }
+                            ChannelLogo(
+                                size = 52.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
 
@@ -500,6 +556,8 @@ private fun BirthTemperamentCard(isFa: Boolean) {
         }
     }
 
+    val palette = LocalCosmicPalette.current
+
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp)
@@ -518,15 +576,63 @@ private fun BirthTemperamentCard(isFa: Boolean) {
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // انتخاب تقویم: شمسی یا میلادی
-        Row(
+        // انتخاب تقویم: شمسی یا میلادی — نشانگر لغزنده با فنر
+        val indicatorFraction by animateFloatAsState(
+            targetValue = if (isJalaliMode) 0f else 1f,
+            animationSpec = CosmicMotion.indicatorSpring,
+            label = "temperamentToggleIndicator"
+        )
+        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        palette.borderGradient.map { it.copy(alpha = 0.45f) }
+                    ),
+                    shape = CircleShape
+                )
         ) {
+            val pad = 4.dp
+            val gap = 4.dp
+            val indicatorWidth = (maxWidth - pad * 2 - gap) / 2
+            Box(
+                modifier = Modifier
+                    .offset {
+                        val travel = (indicatorWidth + gap).toPx()
+                        val start = pad.toPx()
+                        val x = if (isRtl) {
+                            constraints.maxWidth - start -
+                                indicatorWidth.toPx() - indicatorFraction * travel
+                        } else {
+                            start + indicatorFraction * travel
+                        }
+                        IntOffset(x.roundToInt(), pad.roundToPx())
+                    }
+                    .size(width = indicatorWidth, height = 38.dp)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = CircleShape,
+                        ambientColor = palette.primary.copy(alpha = 0.45f),
+                        spotColor = palette.primary.copy(alpha = 0.45f)
+                    )
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(palette.actionGradient))
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(palette.borderGradient),
+                        shape = CircleShape
+                    )
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(pad),
+                horizontalArrangement = Arrangement.spacedBy(gap)
+            ) {
             TemperamentModePill(
                 label = if (isFa) "شمسی" else "Jalali",
                 selected = isJalaliMode,
@@ -553,6 +659,7 @@ private fun BirthTemperamentCard(isFa: Boolean) {
                     .weight(1f)
                     .testTag("temperament_chip_gregorian")
             )
+            }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -593,9 +700,12 @@ private fun BirthTemperamentCard(isFa: Boolean) {
         AnimatedContent(
             targetState = element,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(320)) +
-                    scaleIn(animationSpec = tween(320), initialScale = 0.96f))
-                    .togetherWith(fadeOut(animationSpec = tween(180)))
+                (fadeIn(animationSpec = CosmicMotion.entranceSpring) +
+                    scaleIn(
+                        animationSpec = CosmicMotion.pressSpring,
+                        initialScale = 0.92f
+                    ))
+                    .togetherWith(fadeOut(animationSpec = tween(160)))
             },
             label = "birthTemperamentResult",
             modifier = Modifier.fillMaxWidth()
@@ -629,8 +739,19 @@ private fun BirthTemperamentCard(isFa: Boolean) {
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    var iconPopped by remember(currentElement) { mutableStateOf(false) }
+                    LaunchedEffect(currentElement) { iconPopped = true }
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (iconPopped) 1f else 0.55f,
+                        animationSpec = CosmicMotion.pressSpring,
+                        label = "temperamentIconPop"
+                    )
                     Box(
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
                             .size(60.dp)
                             .clip(CircleShape)
                             .background(currentElement.color.copy(alpha = 0.16f))
@@ -689,18 +810,10 @@ private fun TemperamentModePill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val backgroundColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 220),
-        label = "temperamentModePillBackground"
-    )
+    val backgroundColor = Color.Transparent
     val contentColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimary
+            Color.White
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
@@ -708,12 +821,19 @@ private fun TemperamentModePill(
         label = "temperamentModePillContent"
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = modifier
+            .height(38.dp)
+            .pressScale(pressed, pressedScale = 0.94f)
             .clip(CircleShape)
             .background(backgroundColor)
-            .clickable(onClick = onClick)
-            .padding(vertical = 9.dp),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -752,16 +872,54 @@ private fun TemperamentMonthChip(
         label = "temperamentMonthChipContent"
     )
 
+    val palette = LocalCosmicPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val selectedScale by animateFloatAsState(
+        targetValue = if (selected) 1.045f else 1f,
+        animationSpec = CosmicMotion.pressSpring,
+        label = "temperamentMonthChipScale"
+    )
     Box(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = selectedScale
+                scaleY = selectedScale
+            }
+            .pressScale(pressed, pressedScale = 0.93f)
+            .then(
+                if (selected) {
+                    Modifier.shadow(
+                        elevation = 7.dp,
+                        shape = RoundedCornerShape(14.dp),
+                        ambientColor = elementColor.copy(alpha = 0.55f),
+                        spotColor = elementColor.copy(alpha = 0.55f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clip(RoundedCornerShape(14.dp))
             .background(backgroundColor)
             .border(
-                width = 1.dp,
-                color = elementColor.copy(alpha = if (selected) 0f else 0.35f),
+                width = if (selected) 1.5.dp else 1.dp,
+                brush = if (selected) {
+                    Brush.linearGradient(palette.borderGradient)
+                } else {
+                    Brush.linearGradient(
+                        listOf(
+                            elementColor.copy(alpha = 0.35f),
+                            elementColor.copy(alpha = 0.35f)
+                        )
+                    )
+                },
                 shape = RoundedCornerShape(14.dp)
             )
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 6.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {

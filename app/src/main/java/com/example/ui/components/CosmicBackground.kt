@@ -1,15 +1,14 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,109 +16,224 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import com.example.ui.theme.CosmicPearlGradientColors
-import com.example.ui.theme.CosmicSpaceGradientColors
-import com.example.ui.theme.NebulaMagenta
-import com.example.ui.theme.NebulaMagentaOnDark
-import com.example.ui.theme.StarlightCyanOnDark
-import com.example.ui.theme.StarlightTealOnDark
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalCosmicPalette
 import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
+/**
+ * One precomputed star. [layer] 0 = far (many, tiny, faint, slowest),
+ * 1 = mid, 2 = near (few, brighter, fastest, some with cross sparkle).
+ * [temp] 0 = cool white, 1 = blue-white, 2 = warm gold.
+ */
 private data class Star(
-    val x: Float,          // 0..1 of width
-    val y: Float,          // 0..1 of height
-    val radius: Float,     // px-ish, scaled by density factor in draw
-    val phase: Float,      // twinkle phase 0..2π
-    val speed: Float,      // twinkle speed multiplier
-    val warm: Boolean      // gold-tinted vs white/cyan
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val baseAlpha: Float,
+    val phase: Float,
+    val twinkleCycles: Int,
+    val temp: Int,
+    val layer: Int,
+    val sparkle: Boolean
 )
 
-/** Deterministic starfield: same sky on every launch, no flicker on recompose. */
-private fun makeStars(count: Int = 120): List<Star> {
+/**
+ * Drift per layer in whole screen-widths/heights per 3600s clock cycle.
+ * Integer cycles mean positions wrap seamlessly when the clock restarts.
+ * Near layer ≈ 6px/s on a 1080px-wide screen: clearly alive over a few
+ * seconds, still calm. Directions differ slightly per layer.
+ */
+private val LayerDriftX = floatArrayOf(7f, 13f, 21f)
+private val LayerDriftY = floatArrayOf(1f, -2f, 3f)
+
+private val NebulaCenterX = floatArrayOf(0.82f, 0.08f, 0.70f, 0.22f)
+private val NebulaCenterY = floatArrayOf(0.10f, 0.34f, 0.78f, 0.96f)
+private val NebulaRadii = floatArrayOf(0.62f, 0.52f, 0.58f, 0.44f)
+private val NebulaPeriods = floatArrayOf(300f, 360f, 450f, 600f)
+private val NebulaAlphasDark = floatArrayOf(0.17f, 0.13f, 0.11f, 0.08f)
+private val NebulaAlphasLight = floatArrayOf(0.20f, 0.16f, 0.14f, 0.10f)
+
+/** Deterministic starfield: same sky on every launch. */
+private fun makeStars(): List<Star> {
     val random = Random(0xC051C)
-    return List(count) {
-        Star(
+    val stars = ArrayList<Star>(176)
+    // Far layer: many faint pinpoints.
+    repeat(95) {
+        stars += Star(
             x = random.nextFloat(),
             y = random.nextFloat(),
-            radius = 0.8f + random.nextFloat() * 1.9f,
+            radius = 0.55f + random.nextFloat() * 0.75f,
+            baseAlpha = 0.22f + random.nextFloat() * 0.38f,
             phase = random.nextFloat() * (2f * PI.toFloat()),
-            speed = 0.6f + random.nextFloat() * 1.1f,
-            warm = random.nextFloat() < 0.22f
+            twinkleCycles = 600 + random.nextInt(840),
+            temp = when (random.nextFloat()) {
+                in 0f..0.62f -> 0
+                in 0.62f..0.82f -> 1
+                else -> 2
+            },
+            layer = 0,
+            sparkle = false
         )
     }
+    // Mid layer.
+    repeat(55) {
+        stars += Star(
+            x = random.nextFloat(),
+            y = random.nextFloat(),
+            radius = 0.9f + random.nextFloat() * 1.0f,
+            baseAlpha = 0.38f + random.nextFloat() * 0.45f,
+            phase = random.nextFloat() * (2f * PI.toFloat()),
+            twinkleCycles = 600 + random.nextInt(840),
+            temp = when (random.nextFloat()) {
+                in 0f..0.55f -> 0
+                in 0.55f..0.78f -> 1
+                else -> 2
+            },
+            layer = 1,
+            sparkle = false
+        )
+    }
+    // Near layer: few, bright, a handful with a tiny 4-point sparkle.
+    repeat(26) {
+        val radius = 1.35f + random.nextFloat() * 1.45f
+        stars += Star(
+            x = random.nextFloat(),
+            y = random.nextFloat(),
+            radius = radius,
+            baseAlpha = 0.62f + random.nextFloat() * 0.38f,
+            phase = random.nextFloat() * (2f * PI.toFloat()),
+            twinkleCycles = 600 + random.nextInt(840),
+            temp = when (random.nextFloat()) {
+                in 0f..0.48f -> 0
+                in 0.48f..0.72f -> 1
+                else -> 2
+            },
+            layer = 2,
+            sparkle = radius > 2.25f && random.nextFloat() < 0.55f
+        )
+    }
+    return stars
 }
 
+/** One scheduled shooting star inside the repeating 600s schedule. */
+private data class ShootingStar(
+    val startSec: Float,
+    val durationSec: Float,
+    val x0: Float,
+    val y0: Float,
+    val dirX: Float,
+    val slope: Float,
+    val travel: Float
+)
+
 /**
- * Full-bleed galactic backdrop: vertical space/pearl gradient, soft
- * nebula radial glows that drift very slowly, and a twinkling starfield.
- * Adapts to the current theme via background luminance — deep space in
- * dark mode, pearl lavender with faint violet stars in light mode.
+ * Pseudo-random but deterministic schedule: a small shooting star every
+ * ~7–14s, 0.8–1.2s flight, random side/direction/slope. Repeats every
+ * 600s (which divides the 3600s clock, so no jump on restart).
+ */
+private fun makeShootingStars(): List<ShootingStar> {
+    val random = Random(0x54007)
+    val events = ArrayList<ShootingStar>(64)
+    var t = 3f + random.nextFloat() * 5f
+    while (t < 596f) {
+        val dirX = if (random.nextBoolean()) 1f else -1f
+        events += ShootingStar(
+            startSec = t,
+            durationSec = 0.8f + random.nextFloat() * 0.4f,
+            x0 = if (dirX > 0f) 0.05f + random.nextFloat() * 0.5f
+            else 0.45f + random.nextFloat() * 0.5f,
+            y0 = 0.04f + random.nextFloat() * 0.38f,
+            dirX = dirX,
+            slope = 0.45f + random.nextFloat() * 0.3f,
+            travel = 0.30f + random.nextFloat() * 0.12f
+        )
+        t += 7f + random.nextFloat() * 7f
+    }
+    return events
+}
+
+private fun frac(value: Float): Float = value - floor(value)
+
+/**
+ * Full-bleed living sky, telescope / iPhone-Weather style:
+ * palette gradient, extremely subtle drifting nebula glows with a slow
+ * hue shift, and a 3-layer parallax starfield whose stars continuously
+ * drift (near layer fastest), wrap seamlessly at the edges, and twinkle
+ * gently — never blink. Occasionally a tiny soft shooting star crosses.
  *
- * Place it behind content, e.g. Box { CosmicBackground(Modifier.fillMaxSize()); content }.
- * Cheap: 120 stars, all state remembered, nothing allocated per frame
- * beyond the gradient brushes (which depend on size).
+ * One continuous clock (0..3600s, linear, restarting) drives everything;
+ * all periods divide 3600s so the restart is invisible. Stars and the
+ * shooting-star schedule are precomputed; per frame only a few gradient
+ * brushes are allocated. Colors come from [LocalCosmicPalette], so theme
+ * changes melt the sky into the new palette. Light mode is a luminous
+ * pearl sky with faint stars and a barely-there shooting star.
  */
 @Composable
 fun CosmicBackground(modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
+    val palette = LocalCosmicPalette.current
+    val dark = palette.dark
     val stars = remember { makeStars() }
+    val shootingStars = remember { makeShootingStars() }
 
     val transition = rememberInfiniteTransition(label = "cosmicBackground")
-    // Twinkle clock: 0..1 over 7s, ping-pong.
-    val twinkle by transition.animateFloat(
+    // Continuous time in seconds; one-direction drift, no ping-pong.
+    val timeSec by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
+        targetValue = 3600f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
+            animation = tween(durationMillis = 3_600_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        label = "twinkle"
+        label = "skyClock"
     )
-    // Nebula drift clock: 0..1 over 36s, ping-pong.
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 36000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "drift"
-    )
-
-    val violetGlow = if (dark) Color(0xFF6D28D9) else Color(0xFFB79CFF)
-    val magentaGlow = if (dark) NebulaMagenta else Color(0xFFF0A6F5)
-    val cyanGlow = if (dark) Color(0xFF0E7490) else Color(0xFFA5E3F5)
-    val goldGlow = if (dark) Color(0xFFB45309) else Color(0xFFFFE3A3)
-    val nebulaAlpha = if (dark) 0.34f else 0.30f
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val maxDim = maxOf(w, h)
+        val t = timeSec
+        val twoPi = 2f * PI.toFloat()
 
-        // Base gradient.
-        drawRect(
-            brush = Brush.verticalGradient(
-                if (dark) CosmicSpaceGradientColors else CosmicPearlGradientColors
+        // Base palette gradient.
+        drawRect(brush = Brush.verticalGradient(palette.backgroundGradient))
+
+        // Nebula glows: very subtle, slow positional drift + hue shift
+        // toward the next palette color. Periods divide the clock cycle.
+        val nebulaAlphas = if (dark) NebulaAlphasDark else NebulaAlphasLight
+        val nebulaColors = palette.nebulaColors
+        for (i in 0 until 4) {
+            val angle = twoPi * t / NebulaPeriods[i] + i * 1.7f
+            val center = Offset(
+                w * NebulaCenterX[i] + cos(angle) * w * 0.035f,
+                h * NebulaCenterY[i] + sin(angle) * h * 0.02f
             )
-        )
-
-        // Drifting nebula glows (radial, fading to transparent).
-        val dx = (drift - 0.5f) * w * 0.10f
-        val dy = (drift - 0.5f) * h * 0.06f
-        fun nebula(center: Offset, radius: Float, color: Color, alpha: Float) {
+            val hueMix = 0.5f + 0.5f * sin(twoPi * t / 900f + i * 1.3f)
+            val color = lerp(
+                nebulaColors[i % nebulaColors.size],
+                nebulaColors[(i + 1) % nebulaColors.size],
+                hueMix * 0.55f
+            )
+            val radius = maxDim * NebulaRadii[i]
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = alpha), Color.Transparent),
+                    colors = listOf(
+                        color.copy(alpha = nebulaAlphas[i]),
+                        Color.Transparent
+                    ),
                     center = center,
                     radius = radius
                 ),
@@ -127,64 +241,129 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
                 center = center
             )
         }
-        nebula(Offset(w * 0.82f + dx, h * 0.10f + dy), maxDim * 0.62f, violetGlow, nebulaAlpha)
-        nebula(Offset(w * 0.08f - dx, h * 0.34f - dy), maxDim * 0.52f, magentaGlow, nebulaAlpha * 0.72f)
-        nebula(Offset(w * 0.70f - dy, h * 0.78f + dx), maxDim * 0.58f, cyanGlow, nebulaAlpha * 0.62f)
-        nebula(Offset(w * 0.22f + dy, h * 0.96f - dx), maxDim * 0.44f, goldGlow, nebulaAlpha * 0.45f)
 
-        // Stars.
-        val time = twinkle * 2f * PI.toFloat()
+        // Stars: parallax drift with seamless wrap + gentle twinkle.
         val scale = (maxDim / 900f).coerceIn(0.7f, 1.6f)
+        val alphaScale = if (dark) 1f else 0.34f
+        val blueWhite = lerp(palette.starCool, Color(0xFFBFD9FF), 0.45f)
         for (star in stars) {
-            val wave = 0.55f + 0.45f * sin(time * star.speed + star.phase)
-            val alpha = if (dark) {
-                (0.25f + 0.75f * wave).coerceIn(0f, 1f)
-            } else {
-                (0.10f + 0.30f * wave).coerceIn(0f, 1f)
+            val layer = star.layer
+            val px = frac(star.x + LayerDriftX[layer] * t / 3600f) * w
+            val py = frac(star.y + LayerDriftY[layer] * t / 3600f) * h
+            val wave = 0.78f + 0.22f *
+                sin(star.phase + twoPi * star.twinkleCycles * t / 3600f)
+            val alpha = (star.baseAlpha * wave * alphaScale).coerceIn(0f, 1f)
+            val color = when (star.temp) {
+                2 -> palette.starWarm
+                1 -> blueWhite
+                else -> palette.starCool
             }
-            val color = when {
-                dark && star.warm -> Color(0xFFFFE3A3)
-                dark -> Color.White
-                star.warm -> Color(0xFFB45309)
-                else -> Color(0xFF6D28D9)
-            }
-            val center = Offset(star.x * w, star.y * h)
+            val center = Offset(px, py)
             val r = star.radius * scale
-            // Soft halo on the brighter stars.
-            if (star.radius > 2.0f) {
+            if (star.radius > 1.9f) {
                 drawCircle(
-                    color = color.copy(alpha = alpha * 0.16f),
-                    radius = r * 3.2f,
+                    color = color.copy(alpha = alpha * 0.14f),
+                    radius = r * 3.1f,
                     center = center
                 )
             }
             drawCircle(color = color.copy(alpha = alpha), radius = r, center = center)
+
+            // Tiny 4-point cross sparkle on the brightest near stars.
+            if (star.sparkle) {
+                val sparkleAlpha = alpha * (if (dark) 0.5f else 0.35f)
+                val arm = r * 3.6f
+                val stroke = 1.1f * scale
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            color.copy(alpha = sparkleAlpha),
+                            Color.Transparent
+                        ),
+                        start = Offset(px - arm, py),
+                        end = Offset(px + arm, py)
+                    ),
+                    start = Offset(px - arm, py),
+                    end = Offset(px + arm, py),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            color.copy(alpha = sparkleAlpha),
+                            Color.Transparent
+                        ),
+                        start = Offset(px, py - arm),
+                        end = Offset(px, py + arm)
+                    ),
+                    start = Offset(px, py - arm),
+                    end = Offset(px, py + arm),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round
+                )
+            }
         }
 
-        // A few accent sparkles in cyan/magenta (dark) for depth.
-        if (dark) {
-            drawCircle(
-                color = StarlightCyanOnDark.copy(alpha = 0.5f),
-                radius = 1.6f * scale,
-                center = Offset(w * 0.64f, h * 0.22f)
+        // Occasional tiny shooting star with a fading gradient trail.
+        val cycleT = t % 600f
+        for (event in shootingStars) {
+            val local = cycleT - event.startSec
+            if (local < 0f || local > event.durationSec) continue
+            val p = local / event.durationSec
+            val eased = p * (2f - p)
+            val envelope = sin(PI.toFloat() * p).pow(0.7f)
+            val travelPx = event.travel * w
+            val head = Offset(
+                event.x0 * w + event.dirX * travelPx * eased,
+                event.y0 * h + travelPx * event.slope * eased
+            )
+            val norm = sqrt(1f + event.slope * event.slope)
+            val trailPx = w * 0.14f * (0.55f + 0.45f * envelope)
+            val tail = Offset(
+                head.x - event.dirX / norm * trailPx,
+                head.y - event.slope / norm * trailPx
+            )
+            val headAlpha = envelope * if (dark) 0.85f else 0.28f
+            val meteorColor = lerp(palette.starCool, palette.starWarm, 0.35f)
+            // Soft glow under the trail.
+            drawLine(
+                color = meteorColor.copy(alpha = headAlpha * 0.12f),
+                start = tail,
+                end = head,
+                strokeWidth = 5f * scale,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        meteorColor.copy(alpha = headAlpha)
+                    ),
+                    start = tail,
+                    end = head
+                ),
+                start = tail,
+                end = head,
+                strokeWidth = 2f * scale,
+                cap = StrokeCap.Round
             )
             drawCircle(
-                color = NebulaMagentaOnDark.copy(alpha = 0.45f),
-                radius = 1.4f * scale,
-                center = Offset(w * 0.30f, h * 0.55f)
+                color = meteorColor.copy(alpha = headAlpha),
+                radius = 2f * scale,
+                center = head
             )
-            drawCircle(
-                color = StarlightTealOnDark.copy(alpha = 0.4f),
-                radius = 1.3f * scale,
-                center = Offset(w * 0.88f, h * 0.62f)
-            )
+            break
         }
     }
 }
 
 /**
- * Gentle entrance: fade + slide up + slight scale, with optional stagger
- * delay. Wrap cards/sections: AnimatedEntrance(delayMillis = index * 60) { ... }
+ * Spring entrance: fade + slide up + slight scale + de-blur, with
+ * optional stagger delay. The blur is a safe no-op before API 31.
+ * Wrap cards/sections: AnimatedEntrance(delayMillis = index * 60) { ... }
  */
 @Composable
 fun AnimatedEntrance(
@@ -199,17 +378,19 @@ fun AnimatedEntrance(
     }
     val progress by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 520),
+        animationSpec = CosmicMotion.entranceSpring,
         label = "entrance"
     )
     Box(
-        modifier = modifier.graphicsLayer {
-            alpha = progress
-            translationY = (1f - progress) * 42f
-            val s = 0.97f + 0.03f * progress
-            scaleX = s
-            scaleY = s
-        }
+        modifier = modifier
+            .blur(((1f - progress).coerceIn(0f, 1f) * 10f).dp)
+            .graphicsLayer {
+                alpha = progress.coerceIn(0f, 1f)
+                translationY = (1f - progress) * 42f
+                val s = 0.965f + 0.035f * progress
+                scaleX = s
+                scaleY = s
+            }
     ) {
         content()
     }

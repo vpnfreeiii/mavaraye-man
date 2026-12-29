@@ -51,6 +51,7 @@ import com.example.ui.theme.ElementAir
 import com.example.ui.theme.ElementEarth
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.ElementWater
+import com.example.ui.theme.LocalCosmicPalette
 
 /**
  * کارت شناسنامه کیهانی برای اشتراک.
@@ -66,6 +67,7 @@ fun CosmicShareCard(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
+    val palette = LocalCosmicPalette.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val elementColor = when (result.cosmicProfile?.elementEn) {
         "Fire" -> if (isDark) ElementFire else Color(0xFFC2410C)
@@ -89,15 +91,17 @@ fun CosmicShareCard(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            palette.primary.copy(alpha = 0.20f),
                             elementColor.copy(alpha = 0.16f),
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                            palette.secondary.copy(alpha = 0.18f)
                         )
                     )
                 )
                 .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    1.5.dp,
+                    Brush.linearGradient(
+                        palette.borderGradient.map { it.copy(alpha = 0.65f) }
+                    ),
                     RoundedCornerShape(20.dp)
                 )
         ) {
@@ -105,7 +109,7 @@ fun CosmicShareCard(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(20.dp)),
-                starColor = MaterialTheme.colorScheme.onSurface
+                starColor = palette.primary
             )
 
             Column(
@@ -114,11 +118,15 @@ fun CosmicShareCard(
                     .padding(horizontal = 16.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                ChannelLogo(size = 56.dp, glow = false)
+
+                Spacer(modifier = Modifier.height(10.dp))
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = palette.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -126,13 +134,13 @@ fun CosmicShareCard(
                         text = if (isPersian) "ماورای من" else "Mavaraye Man",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = palette.primary
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = palette.primary,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -188,13 +196,13 @@ fun CosmicShareCard(
                     CosmicStatBadge(
                         label = if (isPersian) "ابجد کبیر" else "Abjad Kabir",
                         value = result.kabirSum.toString(),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = palette.primary,
                         modifier = Modifier.weight(1f)
                     )
                     CosmicStatBadge(
                         label = if (isPersian) "ابجد صغیر" else "Abjad Saghir",
                         value = result.saghirSum.toString(),
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = palette.secondary,
                         modifier = Modifier.weight(1f)
                     )
                     if (result.totalCombinedKabir != null) {

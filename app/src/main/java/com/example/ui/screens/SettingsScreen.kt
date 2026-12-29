@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,13 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material3.HorizontalDivider
@@ -29,21 +37,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.ChannelLogo
+import com.example.ui.components.CosmicMotion
+import com.example.ui.components.pressScale
 import com.example.ui.components.CosmicBackground
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
 import com.example.ui.components.SectionHeader
+import com.example.ui.theme.CosmicThemeId
+import com.example.ui.theme.LocalCosmicPalette
+import com.example.ui.theme.cosmicPalette
 import com.example.viewmodel.AppNavDestination
 import com.example.viewmodel.CosmicViewModel
 
@@ -90,6 +108,8 @@ fun SettingsScreen(
                 subtitle = if (isFa) "زبان، ظاهر و قواعد علوم غریبه" else "Language, look and esoteric rules",
                 modifier = Modifier.weight(1f)
             )
+            Spacer(modifier = Modifier.width(10.dp))
+            ChannelLogo(size = 46.dp)
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -100,7 +120,7 @@ fun SettingsScreen(
             icon = Icons.Default.BrightnessMedium
         )
 
-        AnimatedEntrance {
+        AnimatedEntrance(delayMillis = 40) {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp)
@@ -131,13 +151,46 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        // Theme picker
+        SettingsSectionTitle(
+            title = if (isFa) "تم برنامه" else "App Theme",
+            icon = Icons.Default.Palette
+        )
+
+        AnimatedEntrance(delayMillis = 120) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Text(
+                    text = if (isFa)
+                        "یک تم انتخاب کنید؛ رنگ کل برنامه با یک حرکت نرم عوض می‌شود."
+                    else
+                        "Pick a theme; the whole app recolors with a soft motion.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                ThemePickerGrid(
+                    selectedThemeId = settings.themeId,
+                    isDarkMode = settings.isDarkMode,
+                    isFa = isFa,
+                    onSelect = { viewModel.setTheme(it.name) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         // Esoteric Calculation Rules
         SettingsSectionTitle(
             title = if (isFa) "قواعد محاسبه ابجد (علوم غریبه)" else "Esoteric Abjad Calculation Rules",
             icon = Icons.Default.Rule
         )
 
-        AnimatedEntrance {
+        AnimatedEntrance(delayMillis = 200) {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(0.dp)
@@ -180,6 +233,7 @@ fun SettingsScreen(
             icon = Icons.Default.Info
         )
 
+        AnimatedEntrance(delayMillis = 280) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -214,6 +268,26 @@ fun SettingsScreen(
                         "تقسیم ساعات روز و شب به ۱۲ وقت نجومی بر اساس ترتیب فلکی سیارات: زحل، مشتری، مریخ، خورشید، زهره، عطارد، ماه."
                     else
                         "Day & night partitioned into 12 celestial hours following the ancient Chaldean sequence."
+                )
+            }
+        }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Channel seal footer
+        AnimatedEntrance(delayMillis = 340) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ChannelLogo(size = 58.dp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (isFa) "ماورای من" else "Mavaraye Man",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = LocalCosmicPalette.current.primary
                 )
             }
         }
@@ -262,10 +336,20 @@ private fun SettingsToggleRow(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
+        val switchScale by animateFloatAsState(
+            targetValue = if (checked) 1.07f else 1f,
+            animationSpec = CosmicMotion.pressSpring,
+            label = "switchScale"
+        )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTag)
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = switchScale
+                    scaleY = switchScale
+                }
+                .testTag(testTag)
         )
     }
 }
@@ -294,6 +378,179 @@ private fun RuleItem(number: String, title: String, description: String) {
                 fontSize = 11.sp,
                 lineHeight = 16.sp
             )
+        }
+    }
+}
+
+/**
+ * انتخاب‌گر تم: شبکه دو ستونه از پیش‌نمایش زنده هر تم.
+ * هر پیش‌نمایش با پالت خودش (در حالت روشن/تیره فعلی) کشیده می‌شود.
+ */
+@Composable
+private fun ThemePickerGrid(
+    selectedThemeId: String,
+    isDarkMode: Boolean,
+    isFa: Boolean,
+    onSelect: (CosmicThemeId) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CosmicThemeId.entries.chunked(2).forEach { rowThemes ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowThemes.forEach { themeId ->
+                    ThemePreviewCard(
+                        themeId = themeId,
+                        selected = selectedThemeId == themeId.name,
+                        isDarkMode = isDarkMode,
+                        isFa = isFa,
+                        onClick = { onSelect(themeId) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (rowThemes.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePreviewCard(
+    themeId: CosmicThemeId,
+    selected: Boolean,
+    isDarkMode: Boolean,
+    isFa: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = remember(themeId, isDarkMode) { cosmicPalette(themeId, isDarkMode) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val selectedScale by animateFloatAsState(
+        targetValue = if (selected) 1.025f else 1f,
+        animationSpec = CosmicMotion.pressSpring,
+        label = "themeSelectedScale"
+    )
+    val shape = RoundedCornerShape(18.dp)
+    val ringBrush = if (selected) {
+        Brush.linearGradient(
+            listOf(Color(0xFFF5C542), palette.primary, palette.secondary)
+        )
+    } else {
+        Brush.linearGradient(palette.borderGradient.map { it.copy(alpha = 0.35f) })
+    }
+
+    Box(
+        modifier = modifier
+            .pressScale(pressed)
+            .graphicsLayer {
+                scaleX = selectedScale
+                scaleY = selectedScale
+            }
+            .clip(shape)
+            .background(Brush.verticalGradient(palette.backgroundGradient))
+            .border(if (selected) 2.dp else 1.dp, ringBrush, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(10.dp)
+    ) {
+        Column {
+            // Mini mock of the app in this theme
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.surface.copy(alpha = if (palette.dark) 0.72f else 0.85f))
+                    .border(
+                        1.dp,
+                        palette.outlineVariant.copy(alpha = 0.8f),
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(horizontal = 9.dp, vertical = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .width(34.dp)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(palette.primary)
+                        )
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(52.dp)
+                                .height(5.dp)
+                                .clip(CircleShape)
+                                .background(palette.onBackground.copy(alpha = 0.28f))
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf(palette.primary, palette.secondary, palette.tertiary)
+                                .forEach { dot ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(dot)
+                                            .border(
+                                                1.dp,
+                                                palette.onBackground.copy(alpha = 0.25f),
+                                                CircleShape
+                                            )
+                                    )
+                                }
+                        }
+                    }
+                    if (themeId == CosmicThemeId.TIAM_SEAL) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        ChannelLogo(size = 32.dp, glow = false)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(9.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isFa) themeId.nameFa else themeId.nameEn,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onBackground,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = if (isFa) themeId.nameEn else themeId.nameFa,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.onSurfaceVariant,
+                        fontSize = 9.sp
+                    )
+                }
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(21.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(palette.actionGradient)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

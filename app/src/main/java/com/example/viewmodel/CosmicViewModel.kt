@@ -204,6 +204,13 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
         repository.saveSettings(updated)
     }
 
+    fun setTheme(themeId: String) {
+        if (_settings.value.themeId == themeId) return
+        val updated = _settings.value.copy(themeId = themeId)
+        _settings.value = updated
+        repository.saveSettings(updated)
+    }
+
     fun updateTashdidRule(countAsTwo: Boolean) {
         val updated = _settings.value.copy(countTashdidAsTwo = countAsTwo)
         _settings.value = updated

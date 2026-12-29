@@ -129,7 +129,9 @@ data class AppSettings(
     val isPersian: Boolean = true,
     val isDarkMode: Boolean = true,
     val countTashdidAsTwo: Boolean = false,
-    val countHamzaAsAlef: Boolean = true
+    val countHamzaAsAlef: Boolean = true,
+    /** Selected visual theme id (CosmicThemeId name). */
+    val themeId: String = "GALACTIC"
 )
 
 // اطلاعات شهر برای محاسبه زایچه

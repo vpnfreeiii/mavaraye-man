@@ -79,17 +79,19 @@ import com.example.engine.AstroEventType
 import com.example.engine.JalaliCalendar
 import com.example.engine.TiamnesisCalendar
 import com.example.model.PlanetPosition
+import com.example.ui.components.AnimatedCountText
+import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.CosmicBackground
+import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
 import com.example.ui.components.GradientButton
 import com.example.ui.components.SectionHeader
-import com.example.ui.theme.CosmicGold
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.HighFrequencySadGreen
 import com.example.ui.theme.LowFrequencyNahsRed
 import com.example.ui.theme.NeutralMotaadelAmber
-import com.example.ui.theme.StarlightCyan
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.viewmodel.CosmicViewModel
 import java.util.Calendar
 import java.util.Locale
@@ -201,6 +203,7 @@ fun AstroCalendarScreen(
 
         // ۱) قهرمان صفحه: ماه زنده
         item {
+            AnimatedEntrance {
             MoonHeroCard(
                 isFa = isFa,
                 illumination = snapshot.sky.phase.illuminationPercent,
@@ -213,29 +216,35 @@ fun AstroCalendarScreen(
                 momentMillis = moment,
                 isToday = isToday
             )
+            }
         }
 
         // ۲) جمله وضعیت، به زبان آدمیزاد
         item {
+            AnimatedEntrance(delayMillis = 70) {
             LiveStatusCard(
                 isFa = isFa,
                 data = snapshot,
                 momentMillis = moment,
                 isToday = isToday
             )
+            }
         }
 
         // ۳) شمارش معکوس رویدادهای مهم
         item {
+            AnimatedEntrance(delayMillis = 140) {
             CountdownStrip(
                 isFa = isFa,
                 data = snapshot,
                 momentMillis = moment
             )
+            }
         }
 
         // ۴) برو به تاریخ
         item {
+            AnimatedEntrance(delayMillis = 210) {
             DateJumpCard(
                 isFa = isFa,
                 isOpen = showDatePicker,
@@ -251,11 +260,14 @@ fun AstroCalendarScreen(
                     showDatePicker = false
                 }
             )
+            }
         }
 
         // ۵) انرژی روز (تیامنسیس)
         item {
-            DayEnergyCard(isFa = isFa, momentMillis = moment)
+            AnimatedEntrance(delayMillis = 280) {
+                DayEnergyCard(isFa = isFa, momentMillis = moment)
+            }
         }
 
         // ۶) هشدار آفلاین
@@ -293,7 +305,9 @@ fun AstroCalendarScreen(
             }
 
             items(dayEvents.size) { index ->
-                EventCard(event = dayEvents[index], isFa = isFa)
+                AnimatedEntrance(delayMillis = (index * 45).coerceAtMost(315)) {
+                    EventCard(event = dayEvents[index], isFa = isFa)
+                }
             }
         }
 
@@ -396,6 +410,8 @@ private fun MoonHeroCard(
         label = "drift"
     )
 
+    val palette = LocalCosmicPalette.current
+
     val stars = remember {
         val random = Random(20261210)
         List(90) {
@@ -414,15 +430,26 @@ private fun MoonHeroCard(
             .clip(RoundedCornerShape(26.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF05030E),
-                        Color(0xFF170F38),
-                        Color(0xFF2A1650),
-                        Color(0xFF101E42)
-                    )
+                    // آسمان ماه همیشه شب است؛ در حالت تیره از پالت تم رنگ می‌گیرد
+                    if (palette.dark) {
+                        palette.backgroundGradient + palette.nebulaColors[0]
+                    } else {
+                        listOf(
+                            Color(0xFF05030E),
+                            Color(0xFF170F38),
+                            Color(0xFF2A1650),
+                            Color(0xFF101E42)
+                        )
+                    }
                 )
             )
-            .border(1.dp, CosmicGold.copy(alpha = 0.25f), RoundedCornerShape(26.dp))
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    palette.borderGradient.map { it.copy(alpha = 0.5f) }
+                ),
+                RoundedCornerShape(26.dp)
+            )
             .testTag("moon_hero")
     ) {
         // آسمان پرستاره
@@ -443,7 +470,7 @@ private fun MoonHeroCard(
                 val x = ((i * 137) % 100) / 100f
                 val y = ((i * 61) % 100) / 100f
                 drawCircle(
-                    color = StarlightCyan.copy(alpha = 0.10f),
+                    color = palette.tertiary.copy(alpha = 0.12f),
                     radius = 7f,
                     center = Offset(x * size.width, y * size.height * 0.75f)
                 )
@@ -451,11 +478,14 @@ private fun MoonHeroCard(
         }
 
         // ماه
-        Box(
+        Floaty(
+            amplitude = 6f,
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(bottom = 46.dp)
-                .size(186.dp)
+        ) {
+        Box(
+            modifier = Modifier.size(186.dp)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val radius = size.minDimension / 2f * 0.74f
@@ -566,7 +596,7 @@ private fun MoonHeroCard(
                 )
 
                 drawArc(
-                    color = CosmicGold.copy(alpha = 0.85f),
+                    color = palette.primary.copy(alpha = 0.9f),
                     startAngle = -90f,
                     sweepAngle = 360f * (illumination / 100f),
                     useCenter = false,
@@ -575,6 +605,31 @@ private fun MoonHeroCard(
                     style = Stroke(width = 4f)
                 )
             }
+        }
+        }
+
+        // درصد روشنایی با شمارش نرم
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AnimatedCountText(
+                value = illumination,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                format = { value ->
+                    if (isFa) localNumber(value.toString(), true) + "٪"
+                    else "$value%"
+                }
+            )
+            Text(
+                text = if (isFa) "روشن" else "lit",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 10.sp
+            )
         }
 
         // نوشته‌های روی کارت
@@ -847,6 +902,7 @@ private fun CountdownStrip(
     data: AstroCalendarData,
     momentMillis: Long
 ) {
+    val palette = LocalCosmicPalette.current
     val items = ArrayList<Triple<String, String, Color>>()
 
     val newMoon = nextEventOf(data, momentMillis, setOf(AstroEventType.NEW_MOON))
@@ -859,7 +915,7 @@ private fun CountdownStrip(
             Triple(
                 if (isFa) "☾  ماه نو" else "☾  New Moon",
                 humanGap(it.millis - momentMillis, isFa),
-                MaterialTheme.colorScheme.secondary
+                palette.secondary
             )
         )
     }
@@ -869,7 +925,7 @@ private fun CountdownStrip(
             Triple(
                 if (isFa) "○  ماه کامل" else "○  Full Moon",
                 humanGap(it.millis - momentMillis, isFa),
-                MaterialTheme.colorScheme.primary
+                palette.primary
             )
         )
     }
@@ -897,7 +953,7 @@ private fun CountdownStrip(
             Triple(
                 if (isFa) "☽  تغییر برج ماه" else "☽  Moon changes sign",
                 humanGap(signChange - momentMillis, isFa),
-                MaterialTheme.colorScheme.tertiary
+                palette.tertiary
             )
         )
     }

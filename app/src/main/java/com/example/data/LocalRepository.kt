@@ -17,6 +17,7 @@ class LocalRepository(context: Context) {
         private const val KEY_IS_DARK_MODE = "key_is_dark_mode"
         private const val KEY_TASHDID_DOUBLE = "key_tashdid_double"
         private const val KEY_HAMZA_ALEF = "key_hamza_alef"
+        private const val KEY_THEME_ID = "key_theme_id"
         private const val KEY_HISTORY = "key_history_items"
 
         /** حداکثر تعداد رکورد تاریخچه */
@@ -37,7 +38,8 @@ class LocalRepository(context: Context) {
             isPersian = prefs.getBoolean(KEY_IS_PERSIAN, true),
             isDarkMode = prefs.getBoolean(KEY_IS_DARK_MODE, true),
             countTashdidAsTwo = prefs.getBoolean(KEY_TASHDID_DOUBLE, false),
-            countHamzaAsAlef = prefs.getBoolean(KEY_HAMZA_ALEF, true)
+            countHamzaAsAlef = prefs.getBoolean(KEY_HAMZA_ALEF, true),
+            themeId = prefs.getString(KEY_THEME_ID, "GALACTIC") ?: "GALACTIC"
         )
     }
 
@@ -47,6 +49,7 @@ class LocalRepository(context: Context) {
             .putBoolean(KEY_IS_DARK_MODE, settings.isDarkMode)
             .putBoolean(KEY_TASHDID_DOUBLE, settings.countTashdidAsTwo)
             .putBoolean(KEY_HAMZA_ALEF, settings.countHamzaAsAlef)
+            .putString(KEY_THEME_ID, settings.themeId)
             .apply()
     }
 

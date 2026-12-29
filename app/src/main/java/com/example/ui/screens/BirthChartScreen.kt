@@ -9,6 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -85,12 +88,16 @@ import com.example.model.NatalChartResult
 import com.example.model.PlanetPosition
 import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.CosmicBackground
+import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlyphBadge
+import com.example.ui.components.pressScale
 import com.example.ui.components.GradientButton
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.ZodiacWheel
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.ElementWater
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.viewmodel.CosmicViewModel
 import kotlin.math.abs
 import kotlin.math.cos
@@ -228,19 +235,31 @@ fun BirthChartScreen(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(18.dp)
             ) {
-                SectionHeader(
-                    title = if (isFa) "زایچه نجومی و موقعیت دقیق کواکب" else "Natal Chart & Planetary Positions",
-                    subtitle = if (isFa)
-                        "محاسبه طالع الصاعد، برج خورشیدی، قمری و مختصات دایرةالبروج بر مبنای زمان و مکان تولد"
-                    else
-                        "Calculation of Ascendant, Sun, Moon and planetary longitudes",
-                    icon = Icons.Default.AutoAwesome
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionHeader(
+                        title = if (isFa) "زایچه نجومی و موقعیت دقیق کواکب" else "Natal Chart & Planetary Positions",
+                        subtitle = if (isFa)
+                            "محاسبه طالع الصاعد، برج خورشیدی، قمری و مختصات دایرةالبروج بر مبنای زمان و مکان تولد"
+                        else
+                            "Calculation of Ascendant, Sun, Moon and planetary longitudes",
+                        icon = Icons.Default.AutoAwesome,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Floaty(amplitude = 5f) {
+                        GlyphBadge(
+                            glyph = "☽",
+                            color = LocalCosmicPalette.current.primary,
+                            size = 52.dp
+                        )
+                    }
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        AnimatedEntrance(delayMillis = 70) {
         ProfilesCard(
             profiles = profiles,
             activeProfileId = activeProfileId,
@@ -272,9 +291,11 @@ fun BirthChartScreen(
                 ).show()
             }
         )
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        AnimatedEntrance(delayMillis = 140) {
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(0.dp)
@@ -446,9 +467,11 @@ fun BirthChartScreen(
                 }
             }
         }
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        AnimatedEntrance(delayMillis = 210) {
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(0.dp)
@@ -500,6 +523,7 @@ fun BirthChartScreen(
                 }
             }
         }
+        }
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -509,6 +533,7 @@ fun BirthChartScreen(
 
         if (hasBirthPlace) {
             natalResult?.let { res ->
+                AnimatedEntrance(delayMillis = 60) {
                 NatalChartDisplay(
                     res = res,
                     isFa = isFa,
@@ -530,6 +555,7 @@ fun BirthChartScreen(
                         )
                     }
                 )
+                }
             }
         } else {
             ChooseCityHint(isFa = isFa)
@@ -826,14 +852,16 @@ private fun ProfileChip(
 
 @Composable
 private fun ChooseCityHint(isFa: Boolean) {
+    val palette = LocalCosmicPalette.current
+    AnimatedEntrance(delayMillis = 60) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+            .background(palette.primary.copy(alpha = 0.10f))
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                Brush.linearGradient(palette.borderGradient.map { it.copy(alpha = 0.55f) }),
                 RoundedCornerShape(16.dp)
             )
             .padding(horizontal = 16.dp, vertical = 22.dp)
@@ -841,12 +869,14 @@ private fun ChooseCityHint(isFa: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                Icons.Default.LocationOn,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
-            )
+            Floaty(amplitude = 5f) {
+                Icon(
+                    Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -858,10 +888,11 @@ private fun ChooseCityHint(isFa: Boolean) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = palette.primary,
                 textAlign = TextAlign.Center
             )
         }
+    }
     }
 }
 
@@ -872,32 +903,49 @@ private fun CalendarModeChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val backgroundColor = if (selected) {
-        MaterialTheme.colorScheme.primary
+    val palette = LocalCosmicPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val backgroundBrush = if (selected) {
+        Brush.horizontalGradient(palette.actionGradient)
     } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        Brush.horizontalGradient(
+            listOf(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            )
+        )
     }
 
     val foregroundColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
+        Color.White
     } else {
         MaterialTheme.colorScheme.onSurface
     }
 
     Box(
         modifier = modifier
+            .pressScale(pressed)
             .clip(RoundedCornerShape(16.dp))
-            .background(backgroundColor)
+            .background(backgroundBrush)
             .border(
                 width = 1.dp,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
+                brush = if (selected) {
+                    Brush.linearGradient(palette.borderGradient)
                 } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        )
+                    )
                 },
                 shape = RoundedCornerShape(16.dp)
             )
-            .clickable { onClick() }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) { onClick() }
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -927,6 +975,7 @@ private fun NatalChartDisplay(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val palette = LocalCosmicPalette.current
     val onSurface = MaterialTheme.colorScheme.onSurface
     val aspects = remember(res) {
         computeAspects(res.planets.take(10))
@@ -949,12 +998,14 @@ private fun NatalChartDisplay(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ZodiacWheel(
-                        modifier = Modifier.size(124.dp),
-                        selectedIndex = (
-                            ((res.ascendant.longitude % 360.0) + 360.0) % 360.0 / 30.0
-                            ).toInt().coerceIn(0, 11)
-                    )
+                    Floaty(amplitude = 5f) {
+                        ZodiacWheel(
+                            modifier = Modifier.size(124.dp),
+                            selectedIndex = (
+                                ((res.ascendant.longitude % 360.0) + 360.0) % 360.0 / 30.0
+                                ).toInt().coerceIn(0, 11)
+                        )
+                    }
 
                     Spacer(modifier = Modifier.width(16.dp))
 
@@ -973,7 +1024,7 @@ private fun NatalChartDisplay(
                                 " " + res.ascendant.zodiacSymbol,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = palette.primary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -991,6 +1042,10 @@ private fun NatalChartDisplay(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                AnimatedEntrance(
+                    delayMillis = 80,
+                    modifier = Modifier.weight(1f)
+                ) {
                 NatalPillarCard(
                     title = if (isFa) {
                         "طالع الصاعد (Asc)"
@@ -1004,12 +1059,17 @@ private fun NatalChartDisplay(
                     },
                     degree = res.ascendant.formattedDegree,
                     symbol = res.ascendant.zodiacSymbol,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
+                    color = palette.primary,
+                    modifier = Modifier.fillMaxWidth()
                 )
+                }
 
                 Spacer(modifier = Modifier.width(6.dp))
 
+                AnimatedEntrance(
+                    delayMillis = 160,
+                    modifier = Modifier.weight(1f)
+                ) {
                 NatalPillarCard(
                     title = if (isFa) "برج خورشیدی" else "Sun Sign",
                     sign = if (isFa) {
@@ -1020,11 +1080,16 @@ private fun NatalChartDisplay(
                     degree = res.sunSign.formattedDegree,
                     symbol = "☉ ${res.sunSign.zodiacSymbol}",
                     color = ElementFire,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
+                }
 
                 Spacer(modifier = Modifier.width(6.dp))
 
+                AnimatedEntrance(
+                    delayMillis = 240,
+                    modifier = Modifier.weight(1f)
+                ) {
                 NatalPillarCard(
                     title = if (isFa) "برج قمری" else "Moon Sign",
                     sign = if (isFa) {
@@ -1035,8 +1100,9 @@ private fun NatalChartDisplay(
                     degree = res.moonSign.formattedDegree,
                     symbol = "☽ ${res.moonSign.zodiacSymbol}",
                     color = ElementWater,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -1049,7 +1115,7 @@ private fun NatalChartDisplay(
                 },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = palette.primary
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -1059,7 +1125,7 @@ private fun NatalChartDisplay(
                     Icons.Default.Info,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = palette.primary
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
@@ -1086,8 +1152,8 @@ private fun NatalChartDisplay(
                     res = res,
                     aspects = aspects,
                     onSurface = onSurface,
-                    gold = MaterialTheme.colorScheme.primary,
-                    purple = MaterialTheme.colorScheme.secondary,
+                    gold = palette.primary,
+                    purple = palette.secondary,
                     onPlanetClick = { index ->
                         if (index in res.planets.indices) {
                             selectedPlanetIndex = index
