@@ -219,10 +219,10 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
             drawRect(
                 brush = Brush.verticalGradient(
                     listOf(
-                        Color(0xFF9FD4FF).copy(alpha = 0.42f),
-                        Color(0xFFCFE9FF).copy(alpha = 0.26f),
+                        Color(0xFF7FC4FF).copy(alpha = 0.78f),
+                        Color(0xFFBFE3FF).copy(alpha = 0.58f),
                         Color.Transparent,
-                        Color(0xFFFFE3B3).copy(alpha = 0.30f)
+                        Color(0xFFFFC95E).copy(alpha = 0.90f)
                     )
                 )
             )
@@ -233,8 +233,8 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFFFD98A).copy(alpha = 0.55f),
-                        Color(0xFFFFE9BE).copy(alpha = 0.22f),
+                        Color(0xFFFFC95E).copy(alpha = 0.90f),
+                        Color(0xFFFFE0A3).copy(alpha = 0.45f),
                         Color.Transparent
                     ),
                     center = sunCenter,
@@ -245,7 +245,7 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
             )
             drawCircle(
                 color = Color(0xFFFFF3D6).copy(alpha = 0.85f),
-                radius = maxDim * 0.035f,
+                radius = maxDim * 0.048f,
                 center = Offset(w * 0.86f, h * 0.045f)
             )
 
@@ -269,8 +269,20 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
                     drawOval(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.50f),
-                                Color.White.copy(alpha = 0.18f),
+                                Color(0xFF9CC8EE).copy(alpha = 0.38f),
+                                Color.Transparent
+                            ),
+                            center = Offset(puffCx, puffCy + puffH * 0.22f),
+                            radius = puffW * 0.5f
+                        ),
+                        topLeft = Offset(puffCx - puffW * 0.5f, puffCy - puffH * 0.28f),
+                        size = androidx.compose.ui.geometry.Size(puffW, puffH)
+                    )
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.92f),
+                                Color(0xFFDCEEFF).copy(alpha = 0.45f),
                                 Color.Transparent
                             ),
                             center = Offset(puffCx, puffCy),
@@ -316,7 +328,7 @@ fun CosmicBackground(modifier: Modifier = Modifier) {
 
         // Stars: parallax drift with seamless wrap + gentle twinkle.
         val scale = (maxDim / 900f).coerceIn(0.7f, 1.6f)
-        val alphaScale = if (dark) 1f else 0.34f
+        val alphaScale = if (dark) 1f else 0.52f
         val blueWhite = lerp(palette.starCool, Color(0xFFBFD9FF), 0.45f)
         for (star in stars) {
             val layer = star.layer
