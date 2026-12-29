@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,8 +34,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,14 +47,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Calendar
+import kotlinx.coroutines.delay
 import com.example.model.PlanetaryHour
+import com.example.ui.components.AnimatedCountText
 import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.CosmicMotion
+import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
+import com.example.ui.components.ShimmerSweep
+import com.example.ui.components.staggerOffset
 import com.example.ui.theme.HighFrequencySadGreen
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.theme.LowFrequencyNahsRed
 import com.example.ui.theme.NeutralMotaadelAmber
 import com.example.viewmodel.CosmicViewModel
@@ -68,6 +91,7 @@ fun PlanetaryHoursScreen(
     }
 
     val globalRefreshKey by viewModel.globalRefreshTrigger.collectAsState()
+    val palette = LocalCosmicPalette.current
 
     LazyColumn(
         modifier = modifier
@@ -96,7 +120,9 @@ fun PlanetaryHoursScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        GlyphBadge(glyph = "☉", size = 52.dp)
+                        Floaty(amplitude = 5f) {
+                            GlyphBadge(glyph = "☉", size = 52.dp)
+                        }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -141,11 +167,30 @@ fun PlanetaryHoursScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
-                            .background(color.copy(alpha = 0.12f))
-                            .border(1.5.dp, color.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
-                            .padding(16.dp)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        color.copy(alpha = 0.14f),
+                                        palette.primary.copy(alpha = 0.10f),
+                                        palette.secondary.copy(alpha = 0.08f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(color.copy(alpha = 0.7f)) +
+                                        palette.borderGradient.map {
+                                            it.copy(alpha = 0.55f)
+                                        }
+                                ),
+                                shape = RoundedCornerShape(20.dp)
+                            )
                     ) {
-                        Column {
+                        Box(modifier = Modifier.matchParentSize()) {
+                            ShimmerSweep(alpha = 0.09f)
+                        }
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -155,20 +200,24 @@ fun PlanetaryHoursScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    GlyphBadge(
-                                        glyph = active.planetSymbol,
-                                        color = color,
-                                        size = 48.dp
-                                    )
+                                    Box(
+                                        modifier = Modifier.size(64.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        PulsingRing(color = color)
+                                        Floaty(amplitude = 5f) {
+                                            GlyphBadge(
+                                                glyph = active.planetSymbol,
+                                                color = color,
+                                                size = 48.dp
+                                            )
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(8.dp)
-                                                    .clip(CircleShape)
-                                                    .background(color)
-                                            )
+                                            PulsingDot(color = color)
+                                            
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = if (isFa) {
@@ -232,6 +281,12 @@ fun PlanetaryHoursScreen(
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp
                             )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            CurrentHourProgress(
+                                hour = active,
+                                color = color,
+                                isFa = isFa
+                            )
                         }
                     }
                 }
@@ -244,12 +299,23 @@ fun PlanetaryHoursScreen(
                 TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                    contentColor = MaterialTheme.colorScheme.primary,
+                    contentColor = palette.primary,
+                    indicator = { tabPositions ->
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(
+                                tabPositions[selectedTab]
+                            ),
+                            height = 3.dp,
+                            color = palette.primary
+                        )
+                    },
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .border(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            brush = Brush.linearGradient(
+                                palette.borderGradient.map { it.copy(alpha = 0.45f) }
+                            ),
                             shape = RoundedCornerShape(16.dp)
                         )
                         .fillMaxWidth()
@@ -297,8 +363,29 @@ fun PlanetaryHoursScreen(
         }
 
         // Timetable List
-        items(displayedHours) { hour ->
-            PlanetaryHourRow(hour = hour, isFa = isFa)
+        itemsIndexed(displayedHours) { index, hour ->
+            var rowVisible by remember(hour.index, selectedTab) {
+                mutableStateOf(false)
+            }
+            LaunchedEffect(hour.index, selectedTab) {
+                delay((index.coerceAtMost(11) * 40).toLong())
+                rowVisible = true
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .staggerOffset(rowVisible, index)
+                    .animateItem(
+                        fadeInSpec = CosmicMotion.entranceSpring,
+                        placementSpec = spring(
+                            dampingRatio = 0.82f,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        fadeOutSpec = tween(160)
+                    )
+            ) {
+                PlanetaryHourRow(hour = hour, isFa = isFa)
+            }
         }
 
         item {
@@ -318,6 +405,7 @@ private fun PlanetaryHourRow(
         else -> NeutralMotaadelAmber
     }
 
+    val palette = LocalCosmicPalette.current
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -325,7 +413,7 @@ private fun PlanetaryHourRow(
                 if (hour.isCurrent) {
                     Modifier.border(
                         width = 1.5.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                        brush = Brush.linearGradient(palette.borderGradient),
                         shape = RoundedCornerShape(24.dp)
                     )
                 } else {
@@ -364,7 +452,7 @@ private fun PlanetaryHourRow(
                         text = "${hour.startTime} - ${hour.endTime}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = palette.primary
                     )
                 }
 
@@ -376,12 +464,16 @@ private fun PlanetaryHourRow(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(energyColor)
-                        )
+                        if (hour.isCurrent) {
+                            PulsingDot(color = energyColor, size = 7.dp)
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(energyColor)
+                            )
+                        }
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = if (isFa) hour.cosmicEnergyFa else hour.cosmicEnergyEn,
@@ -395,12 +487,12 @@ private fun PlanetaryHourRow(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.primary)
+                                .background(Brush.linearGradient(palette.actionGradient))
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
                                 text = if (isFa) "هم‌اکنون" else "CURRENT",
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = Color.White,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -424,5 +516,132 @@ private fun PlanetaryHourRow(
                 )
             }
         }
+    }
+}
+
+/** Expanding, fading ring behind the current planet glyph. */
+@Composable
+private fun PulsingRing(color: Color) {
+    val transition = rememberInfiniteTransition(label = "pulsingRing")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulsingRingProgress"
+    )
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .graphicsLayer {
+                val scale = 1f + progress * 0.38f
+                scaleX = scale
+                scaleY = scale
+                alpha = (1f - progress) * 0.55f
+            }
+            .border(width = 2.dp, color = color, shape = CircleShape)
+    )
+}
+
+/** Soft breathing live dot for the current hour. */
+@Composable
+private fun PulsingDot(color: Color, size: androidx.compose.ui.unit.Dp = 8.dp) {
+    val transition = rememberInfiniteTransition(label = "pulsingDot")
+    val pulse by transition.animateFloat(
+        initialValue = 0.75f,
+        targetValue = 1.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulsingDotScale"
+    )
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = pulse
+                scaleY = pulse
+                alpha = 0.65f + (pulse - 0.75f) * 0.7f
+            }
+            .clip(CircleShape)
+            .background(color)
+    )
+}
+
+/**
+ * Display-only progress through the current planetary hour, derived
+ * from its HH:mm start/end strings (handles crossing midnight).
+ * The fill springs in; the percent counts up.
+ */
+@Composable
+private fun CurrentHourProgress(
+    hour: PlanetaryHour,
+    color: Color,
+    isFa: Boolean
+) {
+    val palette = LocalCosmicPalette.current
+    val progress = remember(hour.startTime, hour.endTime) {
+        fun minutesOf(time: String): Int? {
+            val parts = time.split(":")
+            if (parts.size != 2) return null
+            val h = parts[0].trim().toIntOrNull() ?: return null
+            val m = parts[1].trim().toIntOrNull() ?: return null
+            return h * 60 + m
+        }
+        val start = minutesOf(hour.startTime)
+        val end = minutesOf(hour.endTime)
+        if (start == null || end == null) {
+            0f
+        } else {
+            val nowCalendar = Calendar.getInstance()
+            var now = nowCalendar.get(Calendar.HOUR_OF_DAY) * 60 +
+                nowCalendar.get(Calendar.MINUTE)
+            var endAdjusted = end
+            if (endAdjusted <= start) endAdjusted += 24 * 60
+            if (now < start) now += 24 * 60
+            ((now - start).toFloat() / (endAdjusted - start).toFloat())
+                .coerceIn(0f, 1f)
+        }
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = CosmicMotion.entranceSpring,
+        label = "currentHourProgress"
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(palette.outlineVariant.copy(alpha = 0.55f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(color, palette.primary, palette.secondary)
+                        )
+                    )
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        AnimatedCountText(
+            value = (progress * 100).toInt(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = palette.primary,
+            format = { counted -> if (isFa) "$counted٪" else "$counted%" }
+        )
     }
 }

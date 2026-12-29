@@ -17,10 +17,17 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -35,6 +42,7 @@ import com.example.ui.theme.ElementAir
 import com.example.ui.theme.ElementEarth
 import com.example.ui.theme.ElementFire
 import com.example.ui.theme.ElementWater
+import com.example.ui.theme.LocalCosmicPalette
 
 /**
  * کارت طالع سنتی با چرخ برج‌ها.
@@ -58,6 +66,15 @@ fun TraditionalZodiacCard(
         "Water" -> if (isDark) ElementWater else Color(0xFF4338CA)
         else -> MaterialTheme.colorScheme.primary
     }
+
+    val palette = LocalCosmicPalette.current
+    var glyphVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { glyphVisible = true }
+    val glyphScale by animateFloatAsState(
+        targetValue = if (glyphVisible) 1f else 0.4f,
+        animationSpec = CosmicMotion.entranceSpring,
+        label = "glyphPop"
+    )
 
     AnimatedEntrance(modifier = modifier) {
         GlassCard(
@@ -86,15 +103,17 @@ fun TraditionalZodiacCard(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                palette.primary.copy(alpha = 0.16f),
                                 elementColor.copy(alpha = 0.14f),
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
+                                palette.secondary.copy(alpha = 0.14f)
                             )
                         )
                     )
                     .border(
-                        1.dp,
-                        elementColor.copy(alpha = 0.45f),
+                        1.5.dp,
+                        Brush.linearGradient(
+                            palette.borderGradient.map { it.copy(alpha = 0.65f) }
+                        ),
                         RoundedCornerShape(20.dp)
                     )
                     .padding(horizontal = 16.dp, vertical = 18.dp)
@@ -103,16 +122,26 @@ fun TraditionalZodiacCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        ZodiacWheel(
-                            modifier = Modifier.size(196.dp),
-                            selectedIndex = (profile.signNumber - 1).coerceIn(0, 11)
-                        )
-                        GlyphBadge(
-                            glyph = profile.signSymbol,
-                            color = elementColor,
-                            size = 62.dp
-                        )
+                    AnimatedEntrance(delayMillis = 90) {
+                        Box(contentAlignment = Alignment.Center) {
+                            ZodiacWheel(
+                                modifier = Modifier.size(196.dp),
+                                selectedIndex = (profile.signNumber - 1).coerceIn(0, 11)
+                            )
+                            Floaty(
+                                amplitude = 5f,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = glyphScale
+                                    scaleY = glyphScale
+                                }
+                            ) {
+                                GlyphBadge(
+                                    glyph = profile.signSymbol,
+                                    color = elementColor,
+                                    size = 62.dp
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -163,6 +192,7 @@ fun TraditionalZodiacCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            AnimatedEntrance(delayMillis = 160) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -180,9 +210,11 @@ fun TraditionalZodiacCard(
                     modifier = Modifier.weight(1f)
                 )
             }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            AnimatedEntrance(delayMillis = 240) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -201,9 +233,11 @@ fun TraditionalZodiacCard(
                     modifier = Modifier.weight(1f)
                 )
             }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            AnimatedEntrance(delayMillis = 320) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -220,6 +254,7 @@ fun TraditionalZodiacCard(
                     accent = elementColor,
                     modifier = Modifier.weight(1f)
                 )
+            }
             }
 
             Spacer(modifier = Modifier.height(14.dp))

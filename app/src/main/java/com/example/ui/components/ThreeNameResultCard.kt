@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.example.engine.TraditionalZodiac
 import com.example.model.AbjadCalculationResult
 import com.example.model.NameEnergyType
+import com.example.ui.theme.LocalCosmicPalette
 
 /**
  * کارت اعداد: ابجد نام شخص، مادر و پدر.
@@ -57,6 +58,7 @@ fun ThreeNameResultCard(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val palette = LocalCosmicPalette.current
 
     AnimatedEntrance(modifier = modifier) {
         GlassCard(
@@ -83,7 +85,7 @@ fun ThreeNameResultCard(
                     name = result.inputName,
                     value = result.kabirSum,
                     status = result.personNameEnergy,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = palette.primary,
                     isPersian = isPersian
                 )
             }
@@ -97,7 +99,7 @@ fun ThreeNameResultCard(
                         name = result.motherName,
                         value = result.motherKabirSum,
                         status = result.motherNameEnergy,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = palette.secondary,
                         isPersian = isPersian
                     )
                 }
@@ -112,7 +114,7 @@ fun ThreeNameResultCard(
                         name = result.fatherName,
                         value = result.fatherKabirSum,
                         status = result.fatherNameEnergy,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = palette.tertiary,
                         isPersian = isPersian
                     )
                 }
@@ -134,7 +136,7 @@ fun ThreeNameResultCard(
                         value = result.totalCombinedKabir,
                         formula = "${result.kabirSum} + ${result.motherKabirSum ?: 0} = ${result.totalCombinedKabir}",
                         note = null,
-                        color = MaterialTheme.colorScheme.primary
+                        color = palette.primary
                     )
                 }
 
@@ -155,7 +157,7 @@ fun ThreeNameResultCard(
                             } else {
                                 "This number is only an Abjad sum and is not used for the zodiac."
                             },
-                            color = MaterialTheme.colorScheme.secondary
+                            color = palette.secondary
                         )
                     }
                 }
@@ -256,6 +258,7 @@ private fun SumBox(
             .padding(14.dp),
         contentAlignment = Alignment.Center
     ) {
+        ShimmerSweep(alpha = 0.10f)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -268,10 +271,9 @@ private fun SumBox(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Text(
-                text = value.toString(),
+            AnimatedCountText(
+                value = value,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
                 color = color
             )
 
@@ -386,10 +388,9 @@ private fun NameValueRow(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        Text(
-            text = value.toString(),
+        AnimatedCountText(
+            value = value,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
             color = color
         )
     }

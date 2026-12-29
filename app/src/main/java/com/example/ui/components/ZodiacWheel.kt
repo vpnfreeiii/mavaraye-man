@@ -1,15 +1,17 @@
 package com.example.ui.components
 
 import android.graphics.Paint
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -19,12 +21,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import com.example.ui.theme.CosmicBorderGradientColors
-import com.example.ui.theme.CosmicGoldOnDark
-import com.example.ui.theme.CosmicGoldOnLight
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.theme.ElementAir
 import com.example.ui.theme.ElementEarth
 import com.example.ui.theme.ElementFire
@@ -48,13 +47,14 @@ private val ZodiacElementColors = listOf(
 
 /**
  * The twelve-sign zodiac wheel: element-tinted segments, upright glyphs,
- * gradient outer ring, quiet inner circle with a gold sun dot.
+ * palette gradient outer ring, quiet inner circle with a gold sun dot.
  *
- * The wheel turns extremely slowly (one revolution per 120s) when
- * [animateRotation] is on; glyphs stay upright at their rotated
- * positions so they are always readable. [selectedIndex] (0 = Aries …
- * 11 = Pisces) highlights that segment with a pulsing glow and a
- * brighter glyph. Adapts to dark/light via background luminance.
+ * When [selectedIndex] (0 = Aries … 11 = Pisces) is set, the wheel
+ * springs (shortest path) so that sign settles at the top, with a
+ * pulsing glow on its segment. With no selection it drifts extremely
+ * slowly (one revolution per 180s) when [animateRotation] is on.
+ * Glyphs stay upright at their rotated positions, always readable.
+ * Ring accents follow [LocalCosmicPalette]; element colors stay fixed.
  */
 @Composable
 fun ZodiacWheel(
@@ -62,21 +62,42 @@ fun ZodiacWheel(
     selectedIndex: Int? = null,
     animateRotation: Boolean = true
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
-    val onSurface = scheme.onSurface
-    val outline = scheme.outline
+    val palette = LocalCosmicPalette.current
+    val dark = palette.dark
+    val onSurface = palette.onBackground
+    val outline = palette.outline
+    val accent = palette.primary
+    val ringColors = palette.borderGradient + palette.borderGradient.first()
+
+    // One cumulative angle: springs to the selected sign, otherwise
+    // drifts slowly. No jumps when selection appears or clears.
+    val wheelAngle = remember { Animatable(0f) }
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex != null) {
+            val desired = -selectedIndex * 30f
+            val delta = ((desired - wheelAngle.value + 540f) % 360f) - 180f
+            wheelAngle.animateTo(
+                targetValue = wheelAngle.value + delta,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 90f)
+            )
+        }
+    }
+    LaunchedEffect(selectedIndex == null, animateRotation) {
+        if (selectedIndex == null && animateRotation) {
+            while (true) {
+                wheelAngle.animateTo(
+                    targetValue = wheelAngle.value + 360f,
+                    animationSpec = tween(
+                        durationMillis = 180_000,
+                        easing = LinearEasing
+                    )
+                )
+            }
+        }
+    }
+    val angle = wheelAngle.value
 
     val transition = rememberInfiniteTransition(label = "zodiacWheel")
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 120_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wheelRotation"
-    )
     val pulse by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -86,7 +107,6 @@ fun ZodiacWheel(
         ),
         label = "selectedPulse"
     )
-    val angle = if (animateRotation) rotation else 0f
 
     val glyphPaint = remember {
         Paint().apply {
@@ -108,7 +128,7 @@ fun ZodiacWheel(
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF6D28D9).copy(alpha = if (dark) 0.22f else 0.14f),
+                    palette.secondary.copy(alpha = if (dark) 0.22f else 0.14f),
                     Color.Transparent
                 ),
                 center = center,
@@ -138,10 +158,18 @@ fun ZodiacWheel(
                 style = Stroke(width = ringThickness, cap = StrokeCap.Butt)
             )
             if (selected) {
-                // Pulsing glow ring over the selected segment.
+                // Wide soft glow + bright pulsing ring over the segment.
                 drawArc(
-                    color = (if (dark) CosmicGoldOnDark else CosmicGoldOnLight)
-                        .copy(alpha = 0.35f + 0.45f * pulse),
+                    color = accent.copy(alpha = 0.10f + 0.14f * pulse),
+                    startAngle = startAngle + 1.2f,
+                    sweepAngle = 30f - 2.4f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - segmentRadius, center.y - segmentRadius),
+                    size = Size(segmentRadius * 2f, segmentRadius * 2f),
+                    style = Stroke(width = ringThickness * 1.35f, cap = StrokeCap.Butt)
+                )
+                drawArc(
+                    color = accent.copy(alpha = 0.35f + 0.45f * pulse),
                     startAngle = startAngle + 1.2f,
                     sweepAngle = 30f - 2.4f,
                     useCenter = false,
@@ -173,7 +201,7 @@ fun ZodiacWheel(
 
         // Gradient outer ring + inner circle.
         drawCircle(
-            brush = Brush.sweepGradient(CosmicBorderGradientColors, center),
+            brush = Brush.sweepGradient(ringColors, center),
             radius = outerRadius,
             center = center,
             style = Stroke(width = diameter * 0.010f + 1.5f)
@@ -189,7 +217,7 @@ fun ZodiacWheel(
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF6D28D9).copy(alpha = if (dark) 0.20f else 0.10f),
+                    palette.secondary.copy(alpha = if (dark) 0.20f else 0.10f),
                     Color.Transparent
                 ),
                 center = center,
@@ -199,13 +227,12 @@ fun ZodiacWheel(
             center = center
         )
         drawCircle(
-            color = (if (dark) CosmicGoldOnDark else CosmicGoldOnLight)
-                .copy(alpha = 0.85f),
+            color = accent.copy(alpha = 0.85f),
             radius = diameter * 0.016f + 2f,
             center = center
         )
         drawCircle(
-            brush = Brush.sweepGradient(CosmicBorderGradientColors, center),
+            brush = Brush.sweepGradient(ringColors, center),
             radius = diameter * 0.045f,
             center = center,
             style = Stroke(width = 1.5f)
@@ -222,10 +249,10 @@ fun ZodiacWheel(
                 val gx = center.x + (segmentRadius * cos(rad)).toFloat()
                 val gy = center.y + (segmentRadius * sin(rad)).toFloat()
                 val selected = selectedIndex == i
-                glyphPaint.color = when {
-                    selected && dark -> CosmicGoldOnDark.toArgb()
-                    selected -> CosmicGoldOnLight.toArgb()
-                    else -> onSurface.copy(alpha = if (dark) 0.92f else 0.85f).toArgb()
+                glyphPaint.color = if (selected) {
+                    accent.toArgb()
+                } else {
+                    onSurface.copy(alpha = if (dark) 0.92f else 0.85f).toArgb()
                 }
                 drawText(ZodiacGlyphs[i], gx, gy + baselineShift, glyphPaint)
             }

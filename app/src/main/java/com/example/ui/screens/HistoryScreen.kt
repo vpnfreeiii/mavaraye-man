@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +56,10 @@ import androidx.compose.ui.unit.sp
 import com.example.model.CalculationHistoryItem
 import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.CosmicBackground
+import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
+import com.example.ui.components.pressScale
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.components.GlyphBadge
 import com.example.ui.components.SectionHeader
 import com.example.viewmodel.CosmicViewModel
@@ -137,6 +142,7 @@ fun HistoryScreen(
 
             if (historyItems.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
+                AnimatedEntrance(delayMillis = 60) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -164,6 +170,7 @@ fun HistoryScreen(
                         onClick = { activeFilter = FILTER_COMPAT }
                     )
                 }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -177,11 +184,13 @@ fun HistoryScreen(
                 ) {
                     AnimatedEntrance {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            GlyphBadge(
-                                glyph = "✦",
-                                color = MaterialTheme.colorScheme.primary,
-                                size = 72.dp
-                            )
+                            Floaty {
+                                GlyphBadge(
+                                    glyph = "✦",
+                                    color = LocalCosmicPalette.current.primary,
+                                    size = 72.dp
+                                )
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = if (historyItems.isEmpty()) {
@@ -276,13 +285,11 @@ private fun HistoryFilterChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val palette = LocalCosmicPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val brush = if (selected) {
-        Brush.horizontalGradient(
-            listOf(
-                MaterialTheme.colorScheme.primary,
-                MaterialTheme.colorScheme.secondary
-            )
-        )
+        Brush.horizontalGradient(palette.actionGradient)
     } else {
         Brush.horizontalGradient(
             listOf(
@@ -292,12 +299,13 @@ private fun HistoryFilterChip(
         )
     }
     val fg = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
+        Color.White
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     Box(
         modifier = Modifier
+            .pressScale(pressed)
             .clip(RoundedCornerShape(20.dp))
             .background(brush)
             .border(
@@ -309,7 +317,10 @@ private fun HistoryFilterChip(
                 },
                 RoundedCornerShape(20.dp)
             )
-            .clickable { onClick() }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) { onClick() }
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(
@@ -351,6 +362,8 @@ private fun HistoryItemCard(
         else -> MaterialTheme.colorScheme.onPrimaryContainer
     }
 
+    val palette = LocalCosmicPalette.current
+
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(14.dp)
@@ -388,7 +401,7 @@ private fun HistoryItemCard(
                 Text(
                     text = item.secondaryTitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = palette.secondary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -398,14 +411,21 @@ private fun HistoryItemCard(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .background(palette.primary.copy(alpha = 0.16f))
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            palette.borderGradient.map { it.copy(alpha = 0.55f) }
+                        ),
+                        RoundedCornerShape(10.dp)
+                    )
                     .padding(horizontal = 9.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = item.valueLabel,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = palette.primary
                 )
             }
         }
@@ -440,7 +460,7 @@ private fun HistoryItemCard(
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
                         contentDescription = "Copy",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = palette.primary,
                         modifier = Modifier.size(16.dp)
                     )
                 }

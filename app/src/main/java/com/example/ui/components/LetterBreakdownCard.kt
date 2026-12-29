@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.LetterBreakdown
+import com.example.ui.theme.LocalCosmicPalette
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -39,6 +40,8 @@ fun LetterBreakdownCard(
     isPersian: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalCosmicPalette.current
+
     AnimatedEntrance(modifier = modifier) {
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
@@ -62,7 +65,14 @@ fun LetterBreakdownCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .background(palette.primary.copy(alpha = 0.16f))
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                palette.borderGradient.map { it.copy(alpha = 0.55f) }
+                            ),
+                            RoundedCornerShape(10.dp)
+                        )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -73,7 +83,7 @@ fun LetterBreakdownCard(
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = palette.primary
                     )
                 }
             }
@@ -86,7 +96,7 @@ fun LetterBreakdownCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 breakdowns.forEachIndexed { index, item ->
-                    AnimatedEntrance(delayMillis = (index * 35).coerceAtMost(420)) {
+                    AnimatedEntrance(delayMillis = (index * 45).coerceAtMost(540)) {
                         SingleLetterTile(item = item, isPersian = isPersian)
                     }
                 }
@@ -100,10 +110,12 @@ fun LetterBreakdownCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                        .background(palette.primary.copy(alpha = 0.13f))
                         .border(
                             1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                            Brush.linearGradient(
+                                palette.borderGradient.map { it.copy(alpha = 0.5f) }
+                            ),
                             RoundedCornerShape(12.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -112,7 +124,7 @@ fun LetterBreakdownCard(
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = palette.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -122,7 +134,7 @@ fun LetterBreakdownCard(
                         else
                             "Special letters (G, Ch, P, Zh) are strictly calculated as ZERO (0) per esoteric rules.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
@@ -137,9 +149,10 @@ private fun SingleLetterTile(
     item: LetterBreakdown,
     isPersian: Boolean
 ) {
+    val palette = LocalCosmicPalette.current
     val accent = when {
-        item.isZeroSpecialLetter -> MaterialTheme.colorScheme.primary
-        item.isTashdid -> MaterialTheme.colorScheme.secondary
+        item.isZeroSpecialLetter -> palette.primary
+        item.isTashdid -> palette.secondary
         else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
     }
 
@@ -150,7 +163,7 @@ private fun SingleLetterTile(
                 Brush.linearGradient(
                     listOf(
                         if (item.isZeroSpecialLetter) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                            palette.primary.copy(alpha = 0.18f)
                         } else {
                             MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
                         },
@@ -167,7 +180,7 @@ private fun SingleLetterTile(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = if (item.isZeroSpecialLetter) {
-                MaterialTheme.colorScheme.primary
+                palette.primary
             } else {
                 MaterialTheme.colorScheme.onSurface
             }
@@ -186,7 +199,7 @@ private fun SingleLetterTile(
                 text = item.valueKabir.toString(),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = palette.primary,
                 fontSize = 11.sp
             )
         }
@@ -202,7 +215,7 @@ private fun SingleLetterTile(
                 text = item.valueSaghir.toString(),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.secondary,
+                color = palette.secondary,
                 fontSize = 10.sp
             )
         }
@@ -211,7 +224,7 @@ private fun SingleLetterTile(
             Text(
                 text = "۰ (صفر)",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = palette.primary,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -219,7 +232,7 @@ private fun SingleLetterTile(
             Text(
                 text = if (isPersian) "تشدید" else "Tashdid",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
+                color = palette.secondary,
                 fontSize = 8.sp
             )
         }

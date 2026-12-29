@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,8 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,28 +38,24 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.CosmicActionGradientColors
-import com.example.ui.theme.CosmicBorderGradientColors
-import com.example.ui.theme.CosmicGoldOnDark
-import com.example.ui.theme.CosmicGoldOnLight
-import com.example.ui.theme.CosmicPurple
-import com.example.ui.theme.CosmicPurpleDark
-import com.example.ui.theme.CosmicPurpleOnDark
-import com.example.ui.theme.StarlightCyanOnDark
+import com.example.ui.theme.LocalCosmicPalette
 
 private val CardShape = RoundedCornerShape(24.dp)
 
+/** Seal gold used for the inner ring motif (theme-independent). */
+private val SealGold = Color(0xFFC9A227)
+
 /**
  * Glassmorphism card: translucent surface over the cosmic backdrop,
- * hairline gradient border (gold → violet → cyan at low alpha),
- * 24dp corners, soft shadow. Works on both themes.
+ * hairline palette gradient border, inner top highlight, 24dp corners,
+ * soft palette-tinted shadow. Clickable cards spring-scale on press.
+ * Colors follow [LocalCosmicPalette] in both dark and light mode.
  */
 @Composable
 fun GlassCard(
@@ -65,55 +64,81 @@ fun GlassCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
+    val palette = LocalCosmicPalette.current
+    val dark = palette.dark
     val glassBrush = Brush.linearGradient(
         colors = if (dark) {
             listOf(
                 Color.White.copy(alpha = 0.09f),
                 Color.White.copy(alpha = 0.04f),
-                CosmicPurple.copy(alpha = 0.10f)
+                palette.secondary.copy(alpha = 0.10f)
             )
         } else {
             listOf(
                 Color.White.copy(alpha = 0.72f),
                 Color.White.copy(alpha = 0.45f),
-                CosmicPurple.copy(alpha = 0.07f)
+                palette.secondary.copy(alpha = 0.07f)
             )
         }
     )
     val borderBrush = Brush.linearGradient(
-        colors = CosmicBorderGradientColors.map {
+        colors = palette.borderGradient.map {
             it.copy(alpha = if (dark) 0.38f else 0.55f)
         }
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
     var cardModifier = modifier
+        .pressScale(pressed = pressed && onClick != null, pressedScale = 0.975f)
         .shadow(
             elevation = if (dark) 10.dp else 6.dp,
             shape = CardShape,
-            ambientColor = CosmicPurple.copy(alpha = 0.35f),
-            spotColor = CosmicPurple.copy(alpha = 0.35f)
+            ambientColor = palette.secondary.copy(alpha = 0.35f),
+            spotColor = palette.secondary.copy(alpha = 0.35f)
         )
         .clip(CardShape)
         .background(glassBrush)
         .border(width = 1.dp, brush = borderBrush, shape = CardShape)
 
     if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
         cardModifier = cardModifier.clickable(
             interactionSource = interactionSource,
-            indication = ripple(color = CosmicPurpleOnDark),
+            indication = ripple(color = palette.secondary),
             onClick = onClick
         )
     }
 
-    Column(modifier = cardModifier.padding(contentPadding), content = content)
+    Box(modifier = cardModifier) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(contentPadding),
+            content = content
+        )
+        // Inner top highlight: a hairline of light along the top edge.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = if (dark) 0.35f else 0.65f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+    }
 }
 
 /**
- * Primary action: violet → magenta → warm-gold gradient pill with a
- * soft press-scale animation and white label. Minimum 52dp height.
+ * Primary action: palette action-gradient pill with a spring press
+ * scale, a slow shimmer sweep, icon/label micro-scale and white label.
+ * Minimum 52dp height.
  */
 @Composable
 fun GradientButton(
@@ -123,33 +148,31 @@ fun GradientButton(
     enabled: Boolean = true,
     icon: ImageVector? = null
 ) {
+    val palette = LocalCosmicPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 140),
-        label = "gradientButtonScale"
+    val contentScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.965f else 1f,
+        animationSpec = CosmicMotion.pressSpring,
+        label = "gradientButtonContentScale"
     )
     val shape = RoundedCornerShape(18.dp)
     val brush = Brush.linearGradient(
         colors = if (enabled) {
-            CosmicActionGradientColors
+            palette.actionGradient
         } else {
-            CosmicActionGradientColors.map { it.copy(alpha = 0.35f) }
+            palette.actionGradient.map { it.copy(alpha = 0.35f) }
         }
     )
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .pressScale(pressed = pressed && enabled)
             .shadow(
                 elevation = if (enabled) 10.dp else 0.dp,
                 shape = shape,
-                ambientColor = CosmicPurple.copy(alpha = 0.45f),
-                spotColor = CosmicPurple.copy(alpha = 0.45f)
+                ambientColor = palette.secondary.copy(alpha = 0.45f),
+                spotColor = palette.secondary.copy(alpha = 0.45f)
             )
             .clip(shape)
             .background(brush)
@@ -169,13 +192,21 @@ fun GradientButton(
                 enabled = enabled,
                 onClick = onClick
             )
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .heightIn(min = 52.dp),
         contentAlignment = Alignment.Center
     ) {
+        if (enabled) {
+            ShimmerSweep(modifier = Modifier.matchParentSize(), alpha = 0.18f)
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = contentScale
+                    scaleY = contentScale
+                }
+                .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             if (icon != null) {
                 Icon(
@@ -198,9 +229,10 @@ fun GradientButton(
 }
 
 /**
- * Section title with a small gradient icon chip (or gold accent bar when
- * no icon) and an optional muted subtitle. RTL-friendly: everything is
- * start-aligned, so it mirrors correctly in Persian.
+ * Section title with a small palette-gradient icon chip (or gradient
+ * accent bar when no icon) and an optional muted subtitle. The chip
+ * pops in with a spring on first composition. RTL-friendly: everything
+ * is start-aligned, so it mirrors correctly in Persian.
  */
 @Composable
 fun SectionHeader(
@@ -209,8 +241,21 @@ fun SectionHeader(
     subtitle: String? = null,
     icon: ImageVector? = null
 ) {
+    val palette = LocalCosmicPalette.current
     val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val chipScale by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0.55f,
+        animationSpec = CosmicMotion.pressSpring,
+        label = "sectionChipPop"
+    )
+    val chipAlpha by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = CosmicMotion.entranceSpring,
+        label = "sectionChipAlpha"
+    )
+
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -219,8 +264,29 @@ fun SectionHeader(
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .graphicsLayer {
+                        scaleX = chipScale
+                        scaleY = chipScale
+                        alpha = chipAlpha.coerceIn(0f, 1f)
+                    }
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(13.dp),
+                        ambientColor = palette.secondary.copy(alpha = 0.4f),
+                        spotColor = palette.secondary.copy(alpha = 0.4f)
+                    )
                     .clip(RoundedCornerShape(13.dp))
-                    .background(Brush.linearGradient(CosmicActionGradientColors)),
+                    .background(Brush.linearGradient(palette.actionGradient))
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.4f),
+                                Color.White.copy(alpha = 0.05f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(13.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -235,16 +301,12 @@ fun SectionHeader(
             Box(
                 modifier = Modifier
                     .size(width = 4.dp, height = 30.dp)
+                    .graphicsLayer {
+                        scaleY = chipScale
+                        alpha = chipAlpha.coerceIn(0f, 1f)
+                    }
                     .clip(RoundedCornerShape(2.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                if (dark) CosmicGoldOnDark else CosmicGoldOnLight,
-                                CosmicPurple,
-                                StarlightCyanOnDark
-                            )
-                        )
-                    )
+                    .background(Brush.verticalGradient(palette.borderGradient))
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
@@ -267,9 +329,10 @@ fun SectionHeader(
 }
 
 /**
- * Circular badge with a gradient ring and a centered astrological
- * glyph (♈ ☉ ☽ …). Pass [color] to theme the ring/fill (e.g. element
- * color); defaults to the signature gold→violet→cyan ring.
+ * Circular badge with a gold double-ring seal motif and a centered
+ * astrological glyph (♈ ☉ ☽ …). Pass [color] to theme the ring/fill
+ * (e.g. element color); defaults to the palette border gradient.
+ * Static by design — no rotation, no floating.
  */
 @Composable
 fun GlyphBadge(
@@ -278,34 +341,29 @@ fun GlyphBadge(
     color: Color? = null,
     size: Dp = 48.dp
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.background.luminance() < 0.5f
+    val palette = LocalCosmicPalette.current
+    val dark = palette.dark
     val ringBrush = if (color != null) {
         Brush.linearGradient(
             listOf(color, color.copy(alpha = 0.45f), color)
         )
     } else {
-        Brush.linearGradient(CosmicBorderGradientColors)
+        Brush.linearGradient(palette.borderGradient)
     }
     val fillBrush = Brush.radialGradient(
         colors = if (dark) {
             listOf(
-                (color ?: CosmicPurple).copy(alpha = 0.32f),
-                Color(0xFF120C26).copy(alpha = 0.85f)
+                (color ?: palette.secondary).copy(alpha = 0.32f),
+                palette.surface.copy(alpha = 0.88f)
             )
         } else {
             listOf(
                 Color.White.copy(alpha = 0.95f),
-                (color ?: CosmicPurple).copy(alpha = 0.16f)
+                (color ?: palette.secondary).copy(alpha = 0.16f)
             )
         }
     )
-    val glyphColor = when {
-        color != null && dark -> color
-        color != null -> color
-        dark -> CosmicGoldOnDark
-        else -> CosmicPurpleDark
-    }
+    val glyphColor = color ?: if (dark) palette.primary else palette.secondary
 
     Box(
         modifier = modifier
@@ -313,14 +371,25 @@ fun GlyphBadge(
             .shadow(
                 elevation = 6.dp,
                 shape = CircleShape,
-                ambientColor = (color ?: CosmicPurple).copy(alpha = 0.4f),
-                spotColor = (color ?: CosmicPurple).copy(alpha = 0.4f)
+                ambientColor = (color ?: palette.secondary).copy(alpha = 0.4f),
+                spotColor = (color ?: palette.secondary).copy(alpha = 0.4f)
             )
             .clip(CircleShape)
             .background(fillBrush)
             .border(width = 1.5.dp, brush = ringBrush, shape = CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        // Inner seal ring, echoing the channel logo's double gold ring.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(3.5.dp)
+                .border(
+                    width = 1.dp,
+                    color = (color ?: SealGold).copy(alpha = if (dark) 0.55f else 0.45f),
+                    shape = CircleShape
+                )
+        )
         Text(
             text = glyph,
             color = glyphColor,

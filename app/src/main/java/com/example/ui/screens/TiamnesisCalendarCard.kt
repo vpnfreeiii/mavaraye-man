@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -39,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.engine.TiamnesisCalendar
 import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlyphBadge
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.components.SectionHeader
 
 @Composable
@@ -107,6 +111,8 @@ fun TiamnesisCalendarCard(
         if (isPersian) "خدایان حاکم بر روز:" else "Ruling Gods of the Day:"
     }
 
+    val palette = LocalCosmicPalette.current
+
     AnimatedEntrance(modifier = modifier) {
         GlassCard(
             modifier = Modifier
@@ -130,18 +136,22 @@ fun TiamnesisCalendarCard(
                     modifier = Modifier.weight(1f)
                 )
 
+                Floaty(amplitude = 5f) {
+                    GlyphBadge(glyph = "☽", color = palette.primary, size = 40.dp)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f))
-                        .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                        .background(palette.secondary.copy(alpha = 0.15f))
+                        .border(1.dp, palette.secondary.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = todayInfo.dayOfWeekName,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = palette.secondary
                     )
                 }
             }
@@ -149,6 +159,7 @@ fun TiamnesisCalendarCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             // 1. Daily Entity Banner (Live - Adaptive)
+            AnimatedEntrance(delayMillis = 60) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -157,11 +168,15 @@ fun TiamnesisCalendarCard(
                         Brush.linearGradient(
                             listOf(
                                 MaterialTheme.colorScheme.surfaceVariant,
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                palette.primary.copy(alpha = 0.16f)
                             )
                         )
                     )
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(palette.borderGradient.map { it.copy(alpha = 0.55f) }),
+                        RoundedCornerShape(16.dp)
+                    )
                     .padding(14.dp)
             ) {
                 Column {
@@ -191,10 +206,12 @@ fun TiamnesisCalendarCard(
                     }
                 }
             }
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 
             // 2. Monthly Entity Banner (Live - Adaptive)
+            AnimatedEntrance(delayMillis = 140) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -202,12 +219,12 @@ fun TiamnesisCalendarCard(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                                palette.secondary.copy(alpha = 0.14f),
                                 MaterialTheme.colorScheme.surfaceVariant
                             )
                         )
                     )
-                    .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .border(1.dp, palette.secondary.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                     .padding(14.dp)
             ) {
                 Column {
@@ -239,6 +256,7 @@ fun TiamnesisCalendarCard(
                     )
                 }
             }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
@@ -255,7 +273,7 @@ fun TiamnesisCalendarCard(
             TabRow(
                 selectedTabIndex = converterTab,
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                contentColor = MaterialTheme.colorScheme.primary,
+                contentColor = palette.primary,
                 modifier = Modifier.clip(RoundedCornerShape(14.dp))
             ) {
                 Tab(
@@ -359,11 +377,15 @@ fun TiamnesisCalendarCard(
                         Brush.linearGradient(
                             listOf(
                                 MaterialTheme.colorScheme.surfaceVariant,
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
+                                palette.secondary.copy(alpha = 0.14f)
                             )
                         )
                     )
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(palette.borderGradient.map { it.copy(alpha = 0.55f) }),
+                        RoundedCornerShape(14.dp)
+                    )
                     .padding(14.dp)
             ) {
                 Column {

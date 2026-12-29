@@ -7,13 +7,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,10 +57,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.CosmicBackground
+import com.example.ui.components.CosmicMotion
 import com.example.ui.components.CosmicBottomNavigationBar
 import com.example.ui.components.CosmicNavigationDrawerContent
 import com.example.ui.components.CosmicTopBar
@@ -67,6 +74,8 @@ import com.example.ui.screens.NameEnergyScreen
 import com.example.ui.screens.PlanetaryHoursScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.CosmicAbjadTheme
+import com.example.ui.theme.CosmicThemeId
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.viewmodel.AppNavDestination
 import com.example.viewmodel.CosmicViewModel
 import kotlinx.coroutines.launch
@@ -89,7 +98,10 @@ class MainActivity : ComponentActivity() {
             }
 
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                CosmicAbjadTheme(darkTheme = settings.isDarkMode) {
+                CosmicAbjadTheme(
+                    darkTheme = settings.isDarkMode,
+                    themeId = CosmicThemeId.fromName(settings.themeId)
+                ) {
                     CosmicApp(
                         viewModel = viewModel,
                         currentNav = currentNav,
@@ -114,7 +126,12 @@ fun CosmicApp(
 
     // زبانه انتخاب‌شده در بخش آسمان: 0 = ساعات کواکب، 1 = تقویم نجومی
     var skyTab by rememberSaveable { mutableStateOf(0) }
-
+    // Spring-morphing position for the sky-tab indicator pill.
+    val skyIndicator by animateFloatAsState(
+        targetValue = skyTab.toFloat(),
+        animationSpec = CosmicMotion.indicatorSpring,
+        label = "skyTabIndicator"
+    )
     // دکمه برگشت: اول منو بسته می‌شود، بعد به صفحه محاسبه‌گر برمی‌گردد
     BackHandler(enabled = drawerState.isOpen || currentNav != AppNavDestination.CALCULATOR) {
         if (drawerState.isOpen) {
@@ -179,12 +196,27 @@ fun CosmicApp(
                     AnimatedContent(
                         targetState = currentNav,
                         transitionSpec = {
-                            (fadeIn(animationSpec = tween(320)) +
-                                slideInHorizontally(animationSpec = tween(320)) { it / 8 } +
-                                scaleIn(animationSpec = tween(320), initialScale = 0.98f))
+                            // Shared-axis feel: direction follows destination order,
+                            // everything on the same physical spring.
+                            val direction =
+                                if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                            val slideSpring = spring<IntOffset>(
+                                dampingRatio = 0.86f,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                            (fadeIn(animationSpec = CosmicMotion.screenSpring) +
+                                slideInHorizontally(animationSpec = slideSpring) {
+                                    direction * it / 6
+                                } +
+                                scaleIn(
+                                    animationSpec = CosmicMotion.screenSpring,
+                                    initialScale = 0.965f
+                                ))
                                 .togetherWith(
-                                    fadeOut(animationSpec = tween(200)) +
-                                        slideOutHorizontally(animationSpec = tween(200)) { -it / 8 }
+                                    fadeOut(animationSpec = CosmicMotion.screenSpring) +
+                                        slideOutHorizontally(animationSpec = slideSpring) {
+                                            -direction * it / 6
+                                        }
                                 )
                         },
                         label = "screenTransition",
@@ -209,18 +241,47 @@ fun CosmicApp(
                                 }
 
                                 AppNavDestination.PLANETARY_HOURS -> {
+                                    val palette = LocalCosmicPalette.current
                                     Column(modifier = Modifier.fillMaxSize()) {
                                         TabRow(
                                             selectedTabIndex = skyTab,
-                                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                                            contentColor = MaterialTheme.colorScheme.primary,
+                                            containerColor = palette.surface.copy(alpha = 0.55f),
+                                            contentColor = palette.primary,
+                                            indicator = { tabPositions ->
+                                                if (tabPositions.isNotEmpty()) {
+                                                    // Extrapolate past the ends so the
+                                                    // spring overshoot stays visible.
+                                                    val from = skyIndicator.toInt().coerceIn(
+                                                        0,
+                                                        maxOf(0, tabPositions.lastIndex - 1)
+                                                    )
+                                                    val to = (from + 1)
+                                                        .coerceAtMost(tabPositions.lastIndex)
+                                                    val fraction = skyIndicator - from
+                                                    val left = tabPositions[from].left +
+                                                        (tabPositions[to].left -
+                                                            tabPositions[from].left) * fraction
+                                                    val pillWidth = tabPositions[from].width +
+                                                        (tabPositions[to].width -
+                                                            tabPositions[from].width) * fraction
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .offset(x = left)
+                                                            .width(pillWidth)
+                                                            .height(3.dp)
+                                                            .clip(RoundedCornerShape(2.dp))
+                                                            .background(palette.primary)
+                                                    )
+                                                }
+                                            },
+                                            divider = {},
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .border(
                                                     width = 1.dp,
-                                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                                    color = palette.outline.copy(alpha = 0.35f),
                                                     shape = RoundedCornerShape(16.dp)
                                                 )
                                                 .testTag("sky_tab_row")
@@ -271,11 +332,26 @@ fun CosmicApp(
                                         AnimatedContent(
                                             targetState = skyTab,
                                             transitionSpec = {
-                                                (fadeIn(animationSpec = tween(280)) +
-                                                    slideInHorizontally(animationSpec = tween(280)) { it / 10 })
+                                                val direction =
+                                                    if (targetState >= initialState) 1 else -1
+                                                val slideSpring = spring<IntOffset>(
+                                                    dampingRatio = 0.86f,
+                                                    stiffness = Spring.StiffnessMediumLow
+                                                )
+                                                (fadeIn(
+                                                    animationSpec = CosmicMotion.screenSpring
+                                                ) +
+                                                    slideInHorizontally(
+                                                        animationSpec = slideSpring
+                                                    ) { direction * it / 7 })
                                                     .togetherWith(
-                                                        fadeOut(animationSpec = tween(180)) +
-                                                            slideOutHorizontally(animationSpec = tween(180)) { -it / 10 }
+                                                        fadeOut(
+                                                            animationSpec =
+                                                                CosmicMotion.screenSpring
+                                                        ) +
+                                                            slideOutHorizontally(
+                                                                animationSpec = slideSpring
+                                                            ) { -direction * it / 7 }
                                                     )
                                             },
                                             label = "skyTabTransition",

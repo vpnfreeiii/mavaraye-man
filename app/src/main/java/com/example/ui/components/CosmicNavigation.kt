@@ -1,14 +1,18 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -47,19 +52,26 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.viewmodel.AppNavDestination
+import kotlinx.coroutines.delay
 
 @Composable
 fun CosmicTopBar(
@@ -71,11 +83,12 @@ fun CosmicTopBar(
     onToggleLanguage: () -> Unit,
     onToggleDarkMode: () -> Unit
 ) {
+    val palette = LocalCosmicPalette.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        color = palette.surface.copy(alpha = 0.72f),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -108,7 +121,8 @@ fun CosmicTopBar(
 
                     Spacer(modifier = Modifier.width(4.dp))
 
-                    GlyphBadge(glyph = "☉", size = 40.dp)
+                    // Static channel seal badge (never rotates).
+                    ChannelLogo(size = 36.dp, glow = false)
 
                     Spacer(modifier = Modifier.width(10.dp))
 
@@ -201,7 +215,7 @@ fun CosmicTopBar(
             }
 
             HorizontalDivider(
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                color = palette.outline.copy(alpha = 0.25f),
                 thickness = 1.dp
             )
         }
@@ -209,7 +223,9 @@ fun CosmicTopBar(
 }
 
 /**
- * Floating glass 4-item primary bottom navigation bar with an animated pill indicator.
+ * Floating glass 4-item primary bottom navigation bar. A single pill
+ * indicator spring-morphs (slides + stretches slightly) between tabs;
+ * it fades out when a non-tab destination is open. RTL-aware.
  */
 @Composable
 fun CosmicBottomNavigationBar(
@@ -217,6 +233,29 @@ fun CosmicBottomNavigationBar(
     isPersian: Boolean,
     onNavigate: (AppNavDestination) -> Unit
 ) {
+    val palette = LocalCosmicPalette.current
+    val destinations = listOf(
+        AppNavDestination.CALCULATOR,
+        AppNavDestination.BIRTH_CHART,
+        AppNavDestination.PLANETARY_HOURS,
+        AppNavDestination.NAME_ENERGY_FINDER
+    )
+    val selectedIndex = destinations.indexOf(currentNav)
+    // Keep the last tab position so the pill can fade in place.
+    var lastIndex by remember { mutableStateOf(0) }
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0) lastIndex = selectedIndex
+    }
+    val indicatorPosition by animateFloatAsState(
+        targetValue = lastIndex.toFloat(),
+        animationSpec = CosmicMotion.indicatorSpring,
+        label = "bottomNavIndicator"
+    )
+    val indicatorAlpha by animateFloatAsState(
+        targetValue = if (selectedIndex >= 0) 1f else 0f,
+        animationSpec = CosmicMotion.indicatorSpring,
+        label = "bottomNavIndicatorAlpha"
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -226,53 +265,89 @@ fun CosmicBottomNavigationBar(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+            color = palette.surface.copy(alpha = 0.78f),
             tonalElevation = 0.dp,
             shadowElevation = 14.dp,
             border = BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                color = palette.outline.copy(alpha = 0.35f)
             )
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                NavTabItem(
-                    title = if (isPersian) "محاسبه‌گر" else "Calculator",
-                    icon = Icons.Default.AutoAwesome,
-                    isSelected = currentNav == AppNavDestination.CALCULATOR,
-                    testTag = "nav_calculator",
-                    onClick = { onNavigate(AppNavDestination.CALCULATOR) },
-                    modifier = Modifier.weight(1f)
-                )
-                NavTabItem(
-                    title = if (isPersian) "زایچه نجومی" else "Natal Chart",
-                    icon = Icons.Default.Public,
-                    isSelected = currentNav == AppNavDestination.BIRTH_CHART,
-                    testTag = "nav_birth_chart",
-                    onClick = { onNavigate(AppNavDestination.BIRTH_CHART) },
-                    modifier = Modifier.weight(1f)
-                )
-                NavTabItem(
-                    title = if (isPersian) "ساعات کواکب" else "Planetary",
-                    icon = Icons.Default.Schedule,
-                    isSelected = currentNav == AppNavDestination.PLANETARY_HOURS,
-                    testTag = "nav_planetary",
-                    onClick = { onNavigate(AppNavDestination.PLANETARY_HOURS) },
-                    modifier = Modifier.weight(1f)
-                )
-                NavTabItem(
-                    title = if (isPersian) "نام و انرژی" else "Energy",
-                    icon = Icons.Default.Search,
-                    isSelected = currentNav == AppNavDestination.NAME_ENERGY_FINDER,
-                    testTag = "nav_energy",
-                    onClick = { onNavigate(AppNavDestination.NAME_ENERGY_FINDER) },
-                    modifier = Modifier.weight(1f)
-                )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val itemWidth = (maxWidth - 16.dp) / 4
+                // Start-relative position; Modifier.offset is RTL-aware,
+                // so the pill tracks the tabs in both directions.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = indicatorAlpha.coerceIn(0f, 1f) }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 8.dp + itemWidth * indicatorPosition)
+                            .width(itemWidth)
+                            .fillMaxHeight()
+                            .padding(horizontal = 2.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        palette.primary.copy(alpha = 0.26f),
+                                        palette.secondary.copy(alpha = 0.20f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    palette.borderGradient.map {
+                                        it.copy(alpha = 0.45f)
+                                    }
+                                ),
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NavTabItem(
+                        title = if (isPersian) "محاسبه‌گر" else "Calculator",
+                        icon = Icons.Default.AutoAwesome,
+                        isSelected = currentNav == AppNavDestination.CALCULATOR,
+                        testTag = "nav_calculator",
+                        onClick = { onNavigate(AppNavDestination.CALCULATOR) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    NavTabItem(
+                        title = if (isPersian) "زایچه نجومی" else "Natal Chart",
+                        icon = Icons.Default.Public,
+                        isSelected = currentNav == AppNavDestination.BIRTH_CHART,
+                        testTag = "nav_birth_chart",
+                        onClick = { onNavigate(AppNavDestination.BIRTH_CHART) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    NavTabItem(
+                        title = if (isPersian) "ساعات کواکب" else "Planetary",
+                        icon = Icons.Default.Schedule,
+                        isSelected = currentNav == AppNavDestination.PLANETARY_HOURS,
+                        testTag = "nav_planetary",
+                        onClick = { onNavigate(AppNavDestination.PLANETARY_HOURS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    NavTabItem(
+                        title = if (isPersian) "نام و انرژی" else "Energy",
+                        icon = Icons.Default.Search,
+                        isSelected = currentNav == AppNavDestination.NAME_ENERGY_FINDER,
+                        testTag = "nav_energy",
+                        onClick = { onNavigate(AppNavDestination.NAME_ENERGY_FINDER) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -287,37 +362,36 @@ private fun NavTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val animatedPillColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-        } else {
-            Color.Transparent
-        },
-        label = "navTabPill"
-    )
+    val palette = LocalCosmicPalette.current
     val animatedContentColor by animateColorAsState(
         targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            palette.onBackground
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+            palette.onSurfaceVariant.copy(alpha = 0.75f)
         },
         label = "navTabColor"
     )
     val animatedDotColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        targetValue = if (isSelected) palette.primary else Color.Transparent,
         label = "navTabDot"
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.12f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 400f),
+        targetValue = if (isSelected) 1.14f else 1f,
+        animationSpec = CosmicMotion.pressSpring,
         label = "navTabIconScale"
     )
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
 
     Column(
         modifier = modifier
+            .pressScale(pressed = pressed, pressedScale = 0.92f)
             .clip(RoundedCornerShape(18.dp))
-            .background(animatedPillColor)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 4.dp, vertical = 7.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -329,7 +403,10 @@ private fun NavTabItem(
             tint = animatedContentColor,
             modifier = Modifier
                 .size(22.dp)
-                .scale(iconScale)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
@@ -344,6 +421,11 @@ private fun NavTabItem(
         Box(
             modifier = Modifier
                 .size(5.dp)
+                .graphicsLayer {
+                    val dotScale = if (isSelected) iconScale else 0.6f
+                    scaleX = dotScale
+                    scaleY = dotScale
+                }
                 .clip(CircleShape)
                 .background(animatedDotColor)
         )
@@ -351,7 +433,9 @@ private fun NavTabItem(
 }
 
 /**
- * Galactic navigation drawer with a zodiac-wheel header.
+ * Galactic navigation drawer. Header shows the static channel seal
+ * (ChannelLogo) over the living sky — it never rotates. Items stagger
+ * in and the selected pill springs.
  */
 @Composable
 fun CosmicNavigationDrawerContent(
@@ -359,6 +443,7 @@ fun CosmicNavigationDrawerContent(
     isPersian: Boolean,
     onSelectDestination: (AppNavDestination) -> Unit
 ) {
+    val palette = LocalCosmicPalette.current
     ModalDrawerSheet(
         modifier = Modifier.width(304.dp),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
@@ -370,14 +455,16 @@ fun CosmicNavigationDrawerContent(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            // Galactic header: starfield + slowly turning zodiac wheel + app name
+            // Header: living sky + STATIC channel seal in a gold ring motif.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
                     .border(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        brush = Brush.linearGradient(
+                            palette.borderGradient.map { it.copy(alpha = 0.45f) }
+                        ),
                         shape = RoundedCornerShape(22.dp)
                     )
             ) {
@@ -389,10 +476,31 @@ fun CosmicNavigationDrawerContent(
                         .padding(horizontal = 16.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    ZodiacWheel(
-                        modifier = Modifier.size(92.dp),
-                        animateRotation = true
-                    )
+                    // Double gold ring around the fixed emblem. No rotation.
+                    Box(
+                        modifier = Modifier
+                            .size(120.dp)
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFFF3D27A).copy(alpha = 0.65f),
+                                        Color(0xFFC9A227).copy(alpha = 0.25f),
+                                        Color(0xFFF3D27A).copy(alpha = 0.65f)
+                                    )
+                                ),
+                                shape = CircleShape
+                            )
+                            .padding(7.dp)
+                            .border(
+                                width = 1.dp,
+                                color = Color(0xFFC9A227).copy(alpha = 0.35f),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ChannelLogo(size = 104.dp, glow = true)
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -432,25 +540,29 @@ fun CosmicNavigationDrawerContent(
                 title = if (isPersian) "محاسبه‌گر ابجد و طالع" else "Abjad & Zodiac Calculator",
                 icon = Icons.Default.AutoAwesome,
                 isSelected = currentNav == AppNavDestination.CALCULATOR,
-                onClick = { onSelectDestination(AppNavDestination.CALCULATOR) }
+                onClick = { onSelectDestination(AppNavDestination.CALCULATOR) },
+                index = 0
             )
             DrawerItem(
                 title = if (isPersian) "زایچه نجومی و موقعیت کواکب" else "Natal Chart & Wheel",
                 icon = Icons.Default.Public,
                 isSelected = currentNav == AppNavDestination.BIRTH_CHART,
-                onClick = { onSelectDestination(AppNavDestination.BIRTH_CHART) }
+                onClick = { onSelectDestination(AppNavDestination.BIRTH_CHART) },
+                index = 1
             )
             DrawerItem(
                 title = if (isPersian) "ساعات کواکب و تقویم تیامنسیس" else "Planetary Hours & Tiamnesis",
                 icon = Icons.Default.Schedule,
                 isSelected = currentNav == AppNavDestination.PLANETARY_HOURS,
-                onClick = { onSelectDestination(AppNavDestination.PLANETARY_HOURS) }
+                onClick = { onSelectDestination(AppNavDestination.PLANETARY_HOURS) },
+                index = 2
             )
             DrawerItem(
                 title = if (isPersian) "انرژی نام‌ها و معکوس‌یاب" else "Name Energy & Reverse Finder",
                 icon = Icons.Default.Search,
                 isSelected = currentNav == AppNavDestination.NAME_ENERGY_FINDER,
-                onClick = { onSelectDestination(AppNavDestination.NAME_ENERGY_FINDER) }
+                onClick = { onSelectDestination(AppNavDestination.NAME_ENERGY_FINDER) },
+                index = 3
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -467,19 +579,22 @@ fun CosmicNavigationDrawerContent(
                 title = if (isPersian) "سازگاری و پیوند کیهانی" else "Compatibility Analysis",
                 icon = Icons.Default.Favorite,
                 isSelected = currentNav == AppNavDestination.COMPATIBILITY,
-                onClick = { onSelectDestination(AppNavDestination.COMPATIBILITY) }
+                onClick = { onSelectDestination(AppNavDestination.COMPATIBILITY) },
+                index = 4
             )
             DrawerItem(
                 title = if (isPersian) "تاریخچه محاسبات" else "Calculation History",
                 icon = Icons.Default.History,
                 isSelected = currentNav == AppNavDestination.HISTORY,
-                onClick = { onSelectDestination(AppNavDestination.HISTORY) }
+                onClick = { onSelectDestination(AppNavDestination.HISTORY) },
+                index = 5
             )
             DrawerItem(
                 title = if (isPersian) "تنظیمات و سفارشی‌سازی" else "Settings & Preferences",
                 icon = Icons.Default.Settings,
                 isSelected = currentNav == AppNavDestination.SETTINGS,
-                onClick = { onSelectDestination(AppNavDestination.SETTINGS) }
+                onClick = { onSelectDestination(AppNavDestination.SETTINGS) },
+                index = 6
             )
 
             Spacer(modifier = Modifier.weight(1f))
@@ -504,6 +619,7 @@ fun CosmicNavigationDrawerContent(
 
 @Composable
 private fun DrawerSectionLabel(text: String) {
+    val palette = LocalCosmicPalette.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(horizontal = 8.dp)
@@ -512,14 +628,14 @@ private fun DrawerSectionLabel(text: String) {
             modifier = Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
+                .background(palette.primary)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            color = palette.onSurfaceVariant.copy(alpha = 0.8f)
         )
     }
 }
@@ -529,8 +645,39 @@ private fun DrawerItem(
     title: String,
     icon: ImageVector,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    index: Int = 0
 ) {
+    val palette = LocalCosmicPalette.current
+    // Staggered entrance, delayed by position in the drawer.
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(60L + index * 55L)
+        visible = true
+    }
+    val selectedScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.015f else 1f,
+        animationSpec = CosmicMotion.indicatorSpring,
+        label = "drawerItemScale"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.16f else 1f,
+        animationSpec = CosmicMotion.pressSpring,
+        label = "drawerItemIconScale"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            palette.primary.copy(alpha = if (palette.dark) 0.22f else 0.16f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = spring(
+            dampingRatio = 0.8f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "drawerItemPill"
+    )
+
     NavigationDrawerItem(
         label = {
             Text(
@@ -543,25 +690,32 @@ private fun DrawerItem(
             Icon(
                 imageVector = icon,
                 contentDescription = title,
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(20.dp)
+                tint = if (isSelected) palette.primary else palette.onSurfaceVariant,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
             )
         },
         selected = isSelected,
         onClick = onClick,
         colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+            selectedContainerColor = containerColor,
             unselectedContainerColor = Color.Transparent,
-            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurface,
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+            selectedTextColor = palette.onBackground,
+            unselectedTextColor = palette.onBackground,
+            selectedIconColor = palette.primary,
+            unselectedIconColor = palette.onSurfaceVariant
         ),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.padding(vertical = 2.dp)
+        modifier = Modifier
+            .staggerOffset(visible = visible, index = index)
+            .graphicsLayer {
+                scaleX = selectedScale
+                scaleY = selectedScale
+            }
+            .padding(vertical = 2.dp)
     )
 }

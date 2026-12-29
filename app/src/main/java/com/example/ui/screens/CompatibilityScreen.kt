@@ -6,6 +6,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,12 +54,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CompatibilityResult
+import com.example.ui.components.AnimatedCountText
 import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.CosmicMotion
+import com.example.ui.components.Floaty
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
 import com.example.ui.components.GradientButton
+import com.example.ui.components.ScoreArc
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.ShimmerSweep
 import com.example.ui.theme.HighFrequencySadGreen
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.theme.LowFrequencyNahsRed
 import com.example.ui.theme.NeutralMotaadelAmber
 import com.example.viewmodel.CosmicViewModel
@@ -113,13 +122,15 @@ fun CompatibilityScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // خورشید و ماه کنار هم: پیوند دو طرف
-                    Box(modifier = Modifier.padding(end = 20.dp, bottom = 16.dp)) {
-                        GlyphBadge(glyph = "☉", size = 48.dp)
-                        GlyphBadge(
-                            glyph = "☽",
-                            size = 36.dp,
-                            modifier = Modifier.align(Alignment.BottomEnd)
-                        )
+                    Floaty(amplitude = 5f) {
+                        Box(modifier = Modifier.padding(end = 20.dp, bottom = 16.dp)) {
+                            GlyphBadge(glyph = "☉", size = 48.dp)
+                            GlyphBadge(
+                                glyph = "☽",
+                                size = 36.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(14.dp))
@@ -259,8 +270,20 @@ fun CompatibilityScreen(
         // Compatibility Result Card
         AnimatedVisibility(
             visible = compatResult != null,
-            enter = fadeIn() + expandVertically() + slideInVertically { it / 10 },
-            exit = fadeOut() + shrinkVertically()
+            enter = fadeIn(CosmicMotion.entranceSpring) +
+                expandVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.82f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) +
+                slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.78f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) { it / 10 },
+            exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
         ) {
             compatResult?.let { res ->
                 AnimatedEntrance(delayMillis = 0, modifier = Modifier.fillMaxWidth()) {
@@ -287,7 +310,9 @@ fun CompatibilityScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        GlyphBadge(glyph = "♡", size = 54.dp)
+                        Floaty(amplitude = 6f) {
+                            GlyphBadge(glyph = "♡", size = 54.dp)
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = if (isFa) {
@@ -315,9 +340,10 @@ private fun CompatibilityDetailCard(
     isFa: Boolean,
     onCopy: () -> Unit
 ) {
+    val palette = LocalCosmicPalette.current
     val scoreColor = when {
         res.harmonyScore >= 85 -> HighFrequencySadGreen
-        res.harmonyScore >= 70 -> MaterialTheme.colorScheme.secondary
+        res.harmonyScore >= 70 -> palette.secondary
         res.harmonyScore >= 55 -> NeutralMotaadelAmber
         else -> LowFrequencyNahsRed
     }
@@ -336,24 +362,53 @@ private fun CompatibilityDetailCard(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            scoreColor.copy(alpha = 0.18f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                            scoreColor.copy(alpha = 0.16f),
+                            palette.primary.copy(alpha = 0.12f),
+                            palette.secondary.copy(alpha = 0.12f)
                         )
                     )
                 )
-                .border(1.dp, scoreColor.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(scoreColor.copy(alpha = 0.55f)) +
+                            palette.borderGradient.map { it.copy(alpha = 0.45f) }
+                    ),
+                    shape = RoundedCornerShape(18.dp)
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "${res.harmonyScore}%",
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = scoreColor
-                )
-                Spacer(modifier = Modifier.height(2.dp))
+            Box(modifier = Modifier.matchParentSize()) {
+                ShimmerSweep(alpha = 0.10f)
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    ScoreArc(
+                        progress = res.harmonyScore / 100f,
+                        size = 168.dp,
+                        strokeWidth = 12.dp,
+                        colors = listOf(scoreColor, palette.primary, palette.secondary),
+                        trackColor = palette.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        AnimatedCountText(
+                            value = res.harmonyScore,
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scoreColor,
+                            format = { counted -> "$counted%" }
+                        )
+                        Text(
+                            text = "♡",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.primary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = if (isFa) res.harmonyLevelFa else res.harmonyLevelEn,
                     style = MaterialTheme.typography.titleMedium,
@@ -373,9 +428,10 @@ private fun CompatibilityDetailCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Person 1
+            AnimatedEntrance(delayMillis = 140, modifier = Modifier.weight(1f)) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                     .border(
@@ -399,7 +455,7 @@ private fun CompatibilityDetailCard(
                     text = if (isFa) res.profile1.zodiacNameFa else res.profile1.zodiacNameEn,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = palette.primary,
                     textAlign = TextAlign.Center
                 )
                 Text(
@@ -409,17 +465,21 @@ private fun CompatibilityDetailCard(
                     textAlign = TextAlign.Center
                 )
             }
+            }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            GlyphBadge(glyph = "♡", size = 34.dp)
+            Floaty(amplitude = 5f) {
+                GlyphBadge(glyph = "♡", size = 34.dp)
+            }
 
             Spacer(modifier = Modifier.width(8.dp))
 
             // Person 2
+            AnimatedEntrance(delayMillis = 260, modifier = Modifier.weight(1f)) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                     .border(
@@ -443,7 +503,7 @@ private fun CompatibilityDetailCard(
                     text = if (isFa) res.profile2.zodiacNameFa else res.profile2.zodiacNameEn,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = palette.secondary,
                     textAlign = TextAlign.Center
                 )
                 Text(
@@ -453,11 +513,14 @@ private fun CompatibilityDetailCard(
                     textAlign = TextAlign.Center
                 )
             }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // Dynamic Element Explanation
+        AnimatedEntrance(delayMillis = 380, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(
             title = if (isFa) "پویایی عناصر متقابل" else "Elemental Dynamics",
             icon = Icons.Default.Favorite,
@@ -467,14 +530,18 @@ private fun CompatibilityDetailCard(
         Text(
             text = if (isFa) res.elementalDynamicFa else res.elementalDynamicEn,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = palette.primary,
             fontWeight = FontWeight.SemiBold,
             lineHeight = 21.sp
         )
+        }
+        }
 
         Spacer(modifier = Modifier.height(14.dp))
 
         // Esoteric Advice
+        AnimatedEntrance(delayMillis = 480, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(
             title = if (isFa) "تحلیل و رهنمود کهن" else "Esoteric Guidance",
             modifier = Modifier.fillMaxWidth()
@@ -486,10 +553,13 @@ private fun CompatibilityDetailCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 19.sp
         )
+        }
+        }
 
         Spacer(modifier = Modifier.height(18.dp))
 
         // Copy Action Button
+        AnimatedEntrance(delayMillis = 580, modifier = Modifier.fillMaxWidth()) {
         GradientButton(
             text = if (isFa) "کپی تحلیل کامل سازگاری" else "Copy Compatibility Report",
             onClick = onCopy,
@@ -498,6 +568,7 @@ private fun CompatibilityDetailCard(
                 .fillMaxWidth()
                 .testTag("copy_compat_button")
         )
+        }
     }
 }
 

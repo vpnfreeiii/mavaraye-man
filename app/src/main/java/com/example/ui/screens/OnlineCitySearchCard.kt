@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -43,6 +45,7 @@ import com.example.data.GeoCityService
 import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.GlassCard
 import com.example.ui.components.SectionHeader
+import com.example.ui.theme.LocalCosmicPalette
 import com.example.viewmodel.CosmicViewModel
 
 /**
@@ -70,6 +73,7 @@ fun OnlineCitySearchCard(
     isFa: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalCosmicPalette.current
     val pickedGeo by viewModel.pickedGeo.collectAsState()
     val selectedCity by viewModel.selectedCity.collectAsState()
 
@@ -140,11 +144,26 @@ fun OnlineCitySearchCard(
 
             // شهر انتخاب‌شده
             pickedGeo?.let { geo ->
+                AnimatedEntrance {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    palette.primary.copy(alpha = 0.20f),
+                                    palette.secondary.copy(alpha = 0.12f)
+                                )
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                palette.borderGradient.map { it.copy(alpha = 0.55f) }
+                            ),
+                            RoundedCornerShape(14.dp)
+                        )
                         .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     Row(
@@ -156,7 +175,7 @@ fun OnlineCitySearchCard(
                             text = geo.displayName,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         selectedCity?.let { city ->
@@ -180,6 +199,7 @@ fun OnlineCitySearchCard(
                         }
                     }
                 }
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -195,7 +215,7 @@ fun OnlineCitySearchCard(
                     Icon(
                         Icons.Default.Search,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = palette.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 },
@@ -204,7 +224,7 @@ fun OnlineCitySearchCard(
                         isLoading -> CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = palette.primary
                         )
                         query.isNotEmpty() -> IconButton(onClick = { query = "" }) {
                             Icon(
@@ -250,16 +270,25 @@ fun OnlineCitySearchCard(
                                 },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             ) {
-                                Text(
-                                    text = geo.displayName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(palette.primary)
+                                    )
+                                    Spacer(modifier = Modifier.size(7.dp))
+                                    Text(
+                                        text = geo.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 Text(
                                     text = geo.timezoneId,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = palette.tertiary,
                                     fontSize = 10.sp
                                 )
                             }

@@ -1,102 +1,26 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
-/**
- * Dark: deep-space indigo, warm gold primary, nebula violet secondary,
- * starlight cyan tertiary. Text colors are the bright *OnDark variants.
- */
-private val DarkColorScheme = darkColorScheme(
-    primary = CosmicGoldOnDark,
-    onPrimary = Color(0xFF2A1D00),
-    primaryContainer = Color(0xFF4A3603),
-    onPrimaryContainer = Color(0xFFFFE3A3),
-    secondary = CosmicPurpleOnDark,
-    onSecondary = Color(0xFF2A0A5E),
-    secondaryContainer = Color(0xFF3B1D7A),
-    onSecondaryContainer = Color(0xFFE4D7FF),
-    tertiary = StarlightCyanOnDark,
-    onTertiary = Color(0xFF00323E),
-    tertiaryContainer = Color(0xFF0B3D4A),
-    onTertiaryContainer = Color(0xFFB8F1FF),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    background = CosmicDeepBackground,
-    onBackground = Color(0xFFF1EBFF),
-    surface = CosmicDarkSurface,
-    onSurface = Color(0xFFF1EBFF),
-    surfaceVariant = CosmicDarkSurfaceVariant,
-    onSurfaceVariant = Color(0xFFCFC3E6),
-    surfaceTint = CosmicPurpleOnDark,
-    inverseSurface = Color(0xFFF1EBFF),
-    inverseOnSurface = Color(0xFF241A40),
-    inversePrimary = CosmicGoldDark,
-    outline = Color(0xFF8A7BB5),
-    outlineVariant = CosmicDarkBorder,
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF2A2147),
-    surfaceDim = Color(0xFF0A0618),
-    surfaceContainerLowest = Color(0xFF050310),
-    surfaceContainerLow = Color(0xFF0E0920),
-    surfaceContainer = CosmicDarkSurface,
-    surfaceContainerHigh = Color(0xFF1A1233),
-    surfaceContainerHighest = Color(0xFF241A42)
-)
-
-/**
- * Light: luminous pearl/lavender. Primary is deep nebula violet,
- * secondary antique gold (never pale gold text on white), tertiary
- * deep cyan — all comfortably readable on pearl surfaces.
- */
-private val LightColorScheme = lightColorScheme(
-    primary = CosmicPurpleDark,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7DBFF),
-    onPrimaryContainer = Color(0xFF2B0A60),
-    secondary = CosmicGoldOnLight,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFE9B8),
-    onSecondaryContainer = Color(0xFF3D2A00),
-    tertiary = Color(0xFF0E6E8C),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFCDEFFA),
-    onTertiaryContainer = Color(0xFF00323E),
-    error = Color(0xFFBA1A1A),
-    onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = CosmicLightBackground,
-    onBackground = Color(0xFF211733),
-    surface = CosmicLightSurface,
-    onSurface = Color(0xFF211733),
-    surfaceVariant = CosmicLightSurfaceVariant,
-    onSurfaceVariant = Color(0xFF4E4266),
-    surfaceTint = CosmicPurpleDark,
-    inverseSurface = Color(0xFF2C2145),
-    inverseOnSurface = Color(0xFFF6F1FF),
-    inversePrimary = CosmicPurpleLight,
-    outline = Color(0xFF7D6CA3),
-    outlineVariant = CosmicLightBorder,
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFFFFBFF),
-    surfaceDim = Color(0xFFDCD0F0),
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFBF7FF),
-    surfaceContainer = Color(0xFFF3ECFE),
-    surfaceContainerHigh = Color(0xFFECE2FB),
-    surfaceContainerHighest = Color(0xFFE4D8F8)
-)
-
-/** Soft, premium rounding across the whole app (16–28dp). */
+/** Soft, premium rounding across the whole app (12–28dp). */
 private val CosmicShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
     small = RoundedCornerShape(16.dp),
@@ -105,17 +29,84 @@ private val CosmicShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+/** Full Material3 scheme derived from a [CosmicPalette]. */
+private fun schemeFromPalette(p: CosmicPalette): ColorScheme {
+    val base = if (p.dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = p.primary,
+        onPrimary = p.onPrimary,
+        primaryContainer = lerp(p.surface, p.primary, if (p.dark) 0.30f else 0.18f),
+        onPrimaryContainer = p.onBackground,
+        secondary = p.secondary,
+        onSecondary = if (p.dark) lerp(p.background, Color.Black, 0.35f) else Color.White,
+        secondaryContainer = lerp(p.surface, p.secondary, if (p.dark) 0.28f else 0.18f),
+        onSecondaryContainer = p.onBackground,
+        tertiary = p.tertiary,
+        onTertiary = if (p.dark) lerp(p.background, Color.Black, 0.35f) else Color.White,
+        tertiaryContainer = lerp(p.surface, p.tertiary, if (p.dark) 0.28f else 0.18f),
+        onTertiaryContainer = p.onBackground,
+        error = if (p.dark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A),
+        onError = if (p.dark) Color(0xFF690005) else Color.White,
+        errorContainer = if (p.dark) Color(0xFF93000A) else Color(0xFFFFDAD6),
+        onErrorContainer = if (p.dark) Color(0xFFFFDAD6) else Color(0xFF410002),
+        background = p.background,
+        onBackground = p.onBackground,
+        surface = p.surface,
+        onSurface = p.onBackground,
+        surfaceVariant = p.surfaceVariant,
+        onSurfaceVariant = p.onSurfaceVariant,
+        surfaceTint = p.secondary,
+        inverseSurface = p.onBackground,
+        inverseOnSurface = p.background,
+        inversePrimary = p.primary,
+        outline = p.outline,
+        outlineVariant = p.outlineVariant,
+        scrim = Color.Black,
+        surfaceBright = lerp(p.surface, p.onBackground, 0.10f),
+        surfaceDim = lerp(p.surface, p.background, 0.45f),
+        surfaceContainerLowest = lerp(p.background, Color.Black, if (p.dark) 0.35f else 0f),
+        surfaceContainerLow = lerp(p.surface, p.background, 0.35f),
+        surfaceContainer = p.surface,
+        surfaceContainerHigh = lerp(p.surface, p.surfaceVariant, 0.55f),
+        surfaceContainerHighest = p.surfaceVariant
+    )
+}
+
+/**
+ * App theme: selectable [CosmicThemeId] x dark/light. Switching theme
+ * or mode crossfades every palette color over ~650ms so the whole
+ * app (scheme, background, gradients) melts into the new look.
+ */
 @Composable
 fun CosmicAbjadTheme(
     darkTheme: Boolean = true,
+    themeId: CosmicThemeId = CosmicThemeId.GALACTIC,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val target = remember(themeId, darkTheme) { cosmicPalette(themeId, darkTheme) }
+    var from by remember { mutableStateOf(target) }
+    val progress = remember { Animatable(1f) }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = CosmicShapes,
-        content = content
-    )
+    LaunchedEffect(target) {
+        if (from != target) {
+            from = lerpPalette(from, target, progress.value)
+            progress.snapTo(0f)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
+            )
+            from = target
+        }
+    }
+
+    val palette = lerpPalette(from, target, progress.value)
+
+    CompositionLocalProvider(LocalCosmicPalette provides palette) {
+        MaterialTheme(
+            colorScheme = schemeFromPalette(palette),
+            typography = Typography,
+            shapes = CosmicShapes,
+            content = content
+        )
+    }
 }
