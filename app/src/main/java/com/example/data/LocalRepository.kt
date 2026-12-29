@@ -19,6 +19,9 @@ class LocalRepository(context: Context) {
         private const val KEY_HAMZA_ALEF = "key_hamza_alef"
         private const val KEY_THEME_ID = "key_theme_id"
         private const val KEY_HISTORY = "key_history_items"
+        private const val KEY_LOCATION_LAT = "key_location_lat"
+        private const val KEY_LOCATION_LON = "key_location_lon"
+        private const val KEY_LOCATION_LABEL = "key_location_label"
 
         /** حداکثر تعداد رکورد تاریخچه */
         private const val MAX_HISTORY_ITEMS = 50
@@ -51,6 +54,28 @@ class LocalRepository(context: Context) {
             .putBoolean(KEY_HAMZA_ALEF, settings.countHamzaAsAlef)
             .putString(KEY_THEME_ID, settings.themeId)
             .apply()
+    }
+
+    // ---------------- Last known location ----------------
+    // GPS or manual; survives restarts and works fully offline, so
+    // planetary hours keep using the last place the user actually was.
+
+    fun saveLastLocation(latitude: Double, longitude: Double, label: String) {
+        prefs.edit()
+            .putString(KEY_LOCATION_LAT, latitude.toString())
+            .putString(KEY_LOCATION_LON, longitude.toString())
+            .putString(KEY_LOCATION_LABEL, label)
+            .apply()
+    }
+
+    /** Triple(latitude, longitude, label), or null if never set. */
+    fun loadLastLocation(): Triple<Double, Double, String>? {
+        val lat = prefs.getString(KEY_LOCATION_LAT, null)?.toDoubleOrNull()
+            ?: return null
+        val lon = prefs.getString(KEY_LOCATION_LON, null)?.toDoubleOrNull()
+            ?: return null
+        val label = prefs.getString(KEY_LOCATION_LABEL, "") ?: ""
+        return Triple(lat, lon, label)
     }
 
     // ---------------- History ----------------

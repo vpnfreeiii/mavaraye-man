@@ -379,6 +379,7 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
             minute = _birthMinute.value
         )
         _selectedCity.value = city
+        refreshPlanetaryHours()
 
         _natalChartResult.value = NatalChartEngine.calculateNatalChart(
             year = _birthYear.value,
@@ -582,8 +583,45 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Planetary Hours ---
+    // Device GPS location, when the user grants it. Takes priority
+    // over the birth-chart city; Bandar Deylam is the fallback.
+    private val _deviceLocation = MutableStateFlow<Pair<Double, Double>?>(
+        repository.loadLastLocation()?.let { it.first to it.second }
+    )
+    val deviceLocation: StateFlow<Pair<Double, Double>?> = _deviceLocation.asStateFlow()
+
+    private val _locationLabel = MutableStateFlow(
+        repository.loadLastLocation()?.third ?: ""
+    )
+    val locationLabel: StateFlow<String> = _locationLabel.asStateFlow()
+
+    fun setDeviceLocation(latitude: Double, longitude: Double) {
+        _deviceLocation.value = latitude to longitude
+        _locationLabel.value = ""
+        repository.saveLastLocation(latitude, longitude, "")
+        refreshPlanetaryHours()
+    }
+
+    /** Manual location (offline): a preset city or typed coordinates. */
+    fun setManualLocation(latitude: Double, longitude: Double, label: String) {
+        _deviceLocation.value = latitude to longitude
+        _locationLabel.value = label
+        repository.saveLastLocation(latitude, longitude, label)
+        refreshPlanetaryHours()
+    }
+
     fun refreshPlanetaryHours() {
-        _planetaryHours.value = AbjadEngine.calculatePlanetaryHours(Calendar.getInstance())
+        val gps = _deviceLocation.value
+        val city = _selectedCity.value
+        _planetaryHours.value = when {
+            gps != null -> AbjadEngine.calculatePlanetaryHours(
+                Calendar.getInstance(), gps.first, gps.second
+            )
+            city != null -> AbjadEngine.calculatePlanetaryHours(
+                Calendar.getInstance(), city.latitude, city.longitude
+            )
+            else -> AbjadEngine.calculatePlanetaryHours(Calendar.getInstance())
+        }
     }
 
     // --- History Actions ---

@@ -9,7 +9,19 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,6 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import kotlinx.coroutines.delay
+import androidx.core.content.ContextCompat
+import com.example.engine.IranCities
+import com.example.engine.SunTimes
 import com.example.model.PlanetaryHour
 import com.example.ui.components.AnimatedCountText
 import com.example.ui.components.AnimatedEntrance
@@ -90,6 +106,67 @@ fun PlanetaryHoursScreen(
     }
 
     val globalRefreshKey by viewModel.globalRefreshTrigger.collectAsState()
+    val selectedCity by viewModel.selectedCity.collectAsState()
+    val deviceLocation by viewModel.deviceLocation.collectAsState()
+    val locationLabel by viewModel.locationLabel.collectAsState()
+    var showManualLocation by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    fun applyDeviceLocation() {
+        fetchDeviceLocation(context) { lat, lon ->
+            viewModel.setDeviceLocation(lat, lon)
+        }
+    }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) applyDeviceLocation()
+    }
+    fun requestDeviceLocation() {
+        val fine = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) {
+            applyDeviceLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    // Keep the current hour honest while the screen stays open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            viewModel.refreshPlanetaryHours()
+        }
+    }
+
+    val sunToday = remember(deviceLocation, selectedCity, globalRefreshKey, planetaryHours) {
+        val cal = Calendar.getInstance()
+        val tz = cal.timeZone.getOffset(cal.timeInMillis) / 3600000.0
+        SunTimes.forDate(
+            cal,
+            deviceLocation?.first ?: selectedCity?.latitude
+                ?: SunTimes.DEFAULT_LATITUDE,
+            deviceLocation?.second ?: selectedCity?.longitude
+                ?: SunTimes.DEFAULT_LONGITUDE,
+            tz
+        )
+    }
+    val sunCityName = when {
+        deviceLocation != null && locationLabel.isNotEmpty() -> locationLabel
+        deviceLocation != null -> if (isFa) "موقعیت شما" else "your location"
+        isFa -> selectedCity?.nameFa ?: SunTimes.DEFAULT_CITY_FA
+        else -> selectedCity?.nameEn ?: SunTimes.DEFAULT_CITY_EN
+    }
     val palette = LocalCosmicPalette.current
 
     LazyColumn(
@@ -137,15 +214,55 @@ fun PlanetaryHoursScreen(
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = if (isFa) {
-                                    "توالی کلدانی کواکب، سعد و نحس ساعات و اعمال مناسب"
+                                    "طلوع ${SunTimes.format(sunToday.sunriseMinutes)}" +
+                                        " و غروب ${SunTimes.format(sunToday.sunsetMinutes)}" +
+                                        " در $sunCityName؛ ساعات روز و شب واقعی‌اند"
                                 } else {
-                                    "Chaldean order, auspicious energies & activities"
+                                    "Sunrise ${SunTimes.format(sunToday.sunriseMinutes)}" +
+                                        ", sunset ${SunTimes.format(sunToday.sunsetMinutes)}" +
+                                        " in $sunCityName; real day & night hours"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            // Compact location chips: GPS or manual.
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SmallLocationChip(
+                                    text = if (deviceLocation != null &&
+                                        locationLabel.isEmpty()
+                                    ) {
+                                        if (isFa) "GPS فعال" else "GPS on"
+                                    } else {
+                                        "GPS"
+                                    },
+                                    palette = palette,
+                                    onClick = { requestDeviceLocation() }
+                                )
+                                SmallLocationChip(
+                                    text = if (isFa) "دستی" else "Manual",
+                                    palette = palette,
+                                    onClick = {
+                                        showManualLocation = !showManualLocation
+                                    }
+                                )
+                            }
+                            if (showManualLocation) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                ManualLocationPanel(
+                                    isFa = isFa,
+                                    palette = palette,
+                                    onPick = { lat, lon, label ->
+                                        viewModel.setManualLocation(lat, lon, label)
+                                        showManualLocation = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -634,5 +751,255 @@ private fun CurrentHourProgress(
             color = palette.primary,
             format = { counted -> if (isFa) "$counted٪" else "$counted%" }
         )
+    }
+}
+
+
+/** Tiny pill button for location actions; keeps the header uncluttered. */
+@Composable
+private fun SmallLocationChip(
+    text: String,
+    palette: com.example.ui.theme.CosmicPalette,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Brush.linearGradient(palette.actionGradient))
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(palette.borderGradient),
+                shape = CircleShape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = palette.onPrimary
+        )
+    }
+}
+
+/**
+ * Offline manual location: preset city chips plus typed coordinates.
+ * Works with no internet at all; the choice is saved as the last
+ * known location.
+ */
+@Composable
+private fun ManualLocationPanel(
+    isFa: Boolean,
+    palette: com.example.ui.theme.CosmicPalette,
+    onPick: (Double, Double, String) -> Unit
+) {
+    var latText by remember { mutableStateOf("") }
+    var lonText by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var selectedProvince by remember { mutableStateOf<String?>(null) }
+    val searching = query.trim().isNotEmpty()
+    val filteredCities = remember(query) {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            emptyList()
+        } else {
+            IranCities.ALL.filter { city ->
+                city.nameFa.contains(q) ||
+                    city.nameEn.contains(q, ignoreCase = true)
+            }.take(24)
+        }
+    }
+    Column {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = {
+                Text(
+                    if (isFa) {
+                        "جستجوی مستقیم شهر (${IranCities.ALL.size} شهر ایران)"
+                    } else {
+                        "Search city (${IranCities.ALL.size} Iranian cities)"
+                    }
+                )
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        if (searching) {
+            // Direct search results across all provinces.
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                filteredCities.forEach { city ->
+                    SmallLocationChip(
+                        text = if (isFa) city.nameFa else city.nameEn,
+                        palette = palette,
+                        onClick = {
+                            onPick(
+                                city.latitude,
+                                city.longitude,
+                                if (isFa) city.nameFa else city.nameEn
+                            )
+                        }
+                    )
+                }
+            }
+        } else if (selectedProvince == null) {
+            // Step 1: pick a province.
+            Text(
+                text = if (isFa) "استان را انتخاب کنید:" else "Pick a province:",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IranCities.PROVINCES.forEach { province ->
+                    SmallLocationChip(
+                        text = province,
+                        palette = palette,
+                        onClick = { selectedProvince = province }
+                    )
+                }
+            }
+        } else {
+            // Step 2: cities of the chosen province.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SmallLocationChip(
+                    text = if (isFa) "بازگشت" else "Back",
+                    palette = palette,
+                    onClick = { selectedProvince = null }
+                )
+                Text(
+                    text = selectedProvince ?: "",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IranCities.citiesOf(selectedProvince ?: "").forEach { city ->
+                    SmallLocationChip(
+                        text = if (isFa) city.nameFa else city.nameEn,
+                        palette = palette,
+                        onClick = {
+                            onPick(
+                                city.latitude,
+                                city.longitude,
+                                if (isFa) city.nameFa else city.nameEn
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = latText,
+                onValueChange = { latText = it },
+                label = {
+                    Text(if (isFa) "عرض جغرافیایی" else "Latitude")
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = lonText,
+                onValueChange = { lonText = it },
+                label = {
+                    Text(if (isFa) "طول جغرافیایی" else "Longitude")
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            SmallLocationChip(
+                text = if (isFa) "ثبت" else "Set",
+                palette = palette,
+                onClick = {
+                    val lat = latText.toDoubleOrNull()
+                    val lon = lonText.toDoubleOrNull()
+                    if (lat != null && lon != null &&
+                        lat in -90.0..90.0 && lon in -180.0..180.0
+                    ) {
+                        onPick(lat, lon, if (isFa) "موقعیت دستی" else "Manual")
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * One-shot device location from GPS/network providers (no Play
+ * Services dependency). Uses a fresh fix when available, otherwise
+ * the last known location. Calls back on the main thread.
+ */
+@SuppressLint("MissingPermission")
+private fun fetchDeviceLocation(
+    context: Context,
+    onLocation: (Double, Double) -> Unit
+) {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE)
+        as? LocationManager ?: return
+    val providers = listOf(
+        LocationManager.GPS_PROVIDER,
+        LocationManager.NETWORK_PROVIDER
+    ).filter { provider ->
+        try {
+            manager.isProviderEnabled(provider)
+        } catch (e: Exception) {
+            false
+        }
+    }
+    if (providers.isEmpty()) return
+
+    // Last known first, so the UI updates instantly.
+    var delivered = false
+    for (provider in providers) {
+        try {
+            val last = manager.getLastKnownLocation(provider)
+            if (last != null) {
+                onLocation(last.latitude, last.longitude)
+                delivered = true
+                break
+            }
+        } catch (e: Exception) {
+            // Provider unavailable; try the next one.
+        }
+    }
+
+    // Then a fresh fix in the background when the platform supports it.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        try {
+            manager.getCurrentLocation(
+                providers.first(),
+                null,
+                context.mainExecutor
+            ) { location ->
+                if (location != null) {
+                    onLocation(location.latitude, location.longitude)
+                }
+            }
+        } catch (e: Exception) {
+            if (!delivered) {
+                // Nothing to deliver; the fallback city stays in use.
+            }
+        }
     }
 }
