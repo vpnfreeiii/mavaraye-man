@@ -178,6 +178,10 @@ fun CosmicApp(
                         onResetBirthChart = {
                             if (currentNav == AppNavDestination.CALCULATOR) {
                                 viewModel.resetCalculator()
+                            } else if (
+                                currentNav == AppNavDestination.COMPATIBILITY
+                            ) {
+                                viewModel.resetCompatibility()
                             } else {
                                 viewModel.resetBirthChart()
                             }

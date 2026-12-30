@@ -349,6 +349,29 @@ fun AbjadCalculatorScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(22.dp))
+
+        // طبع تولد بر پایه ماه تولد
+        AnimatedEntrance(delayMillis = 360, modifier = Modifier.fillMaxWidth()) {
+            SectionHeader(
+                title = if (isFa) "طبع تولد" else "Birth Temperament",
+                subtitle = if (isFa) {
+                    "طبع از ماه تولد به دست می‌آید"
+                } else {
+                    "Your temperament comes from your birth month"
+                },
+                icon = Icons.Default.Cake,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        AnimatedEntrance(delayMillis = 420, modifier = Modifier.fillMaxWidth()) {
+            BirthTemperamentCard(isFa = isFa, resetTick = resetTick)
+        }
+
+
         Spacer(modifier = Modifier.height(18.dp))
 
         // نتایج
@@ -476,28 +499,6 @@ fun AbjadCalculatorScreen(
                     }
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        // طبع تولد بر پایه ماه تولد
-        AnimatedEntrance(delayMillis = 360, modifier = Modifier.fillMaxWidth()) {
-            SectionHeader(
-                title = if (isFa) "طبع تولد" else "Birth Temperament",
-                subtitle = if (isFa) {
-                    "طبع از ماه تولد به دست می‌آید"
-                } else {
-                    "Your temperament comes from your birth month"
-                },
-                icon = Icons.Default.Cake,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        AnimatedEntrance(delayMillis = 420, modifier = Modifier.fillMaxWidth()) {
-            BirthTemperamentCard(isFa = isFa, resetTick = resetTick)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
