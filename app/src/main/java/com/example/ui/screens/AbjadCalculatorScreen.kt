@@ -113,6 +113,11 @@ fun AbjadCalculatorScreen(
     // نام پدر در همین صفحه نگهداری می‌شود و با چرخش گوشی پاک نمی‌شود
     var fatherInput by rememberSaveable { mutableStateOf("") }
 
+    val resetTick by viewModel.calculatorResetTick.collectAsState()
+    LaunchedEffect(resetTick) {
+        if (resetTick > 0) fatherInput = ""
+    }
+
     val scrollState = rememberScrollState()
 
     val calculationResult = remember(
@@ -492,7 +497,7 @@ fun AbjadCalculatorScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         AnimatedEntrance(delayMillis = 420, modifier = Modifier.fillMaxWidth()) {
-            BirthTemperamentCard(isFa = isFa)
+            BirthTemperamentCard(isFa = isFa, resetTick = resetTick)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -531,9 +536,13 @@ private val BirthElement.icon: ImageVector
  * و نمایش طبع (آبی، خاکی، آتشی یا بادی) با رنگ و نماد عنصرش.
  */
 @Composable
-private fun BirthTemperamentCard(isFa: Boolean) {
+private fun BirthTemperamentCard(isFa: Boolean, resetTick: Int = 0) {
     var isJalaliMode by rememberSaveable { mutableStateOf(isFa) }
     var selectedMonth by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(resetTick) {
+        if (resetTick > 0) selectedMonth = null
+    }
 
     val monthNames = if (isJalaliMode) {
         if (isFa) JalaliCalendar.MONTHS_FA else JalaliCalendar.MONTHS_EN
