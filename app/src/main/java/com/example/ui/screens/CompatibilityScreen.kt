@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CompatibilityResult
 import com.example.ui.components.AnimatedCountText
+import com.example.ui.components.ShareChip
 import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.CosmicMotion
 import com.example.ui.components.Floaty
@@ -297,6 +298,11 @@ fun CompatibilityScreen(
                         }
                     )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
+                ShareChip(
+                    isFa = isFa,
+                    shareText = formatCompatExport(res, isFa)
+                )
             }
         }
 

@@ -89,6 +89,7 @@ import com.example.ui.components.GlyphBadge
 import com.example.ui.components.LetterBreakdownCard
 import com.example.ui.components.pressScale
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.ShareChip
 import com.example.ui.components.ThreeNameResultCard
 import com.example.ui.components.TraditionalZodiacCard
 import com.example.ui.components.ZodiacWheel
@@ -392,6 +393,43 @@ fun AbjadCalculatorScreen(
                             isPersian = isFa
                         )
                     }
+
+                    ShareChip(
+                        isFa = isFa,
+                        shareText = buildString {
+                            if (isFa) {
+                                appendLine("محاسبه‌گر ابجد ماورای من")
+                                appendLine("نام: ${res.inputName}")
+                                res.motherName?.let { appendLine("نام مادر: $it") }
+                                if (fatherInput.isNotBlank()) {
+                                    appendLine("نام پدر: $fatherInput")
+                                }
+                                appendLine("ابجد کبیر: ${res.kabirSum}")
+                                res.totalCombinedKabir?.let {
+                                    appendLine("مجموع با مادر: $it")
+                                }
+                                zodiac?.let {
+                                    appendLine("طالع: ${it.signFa} ${it.signSymbol}")
+                                    appendLine("عنصر: ${it.elementFa}")
+                                }
+                            } else {
+                                appendLine("Mavaraye Man Abjad Calculator")
+                                appendLine("Name: ${res.inputName}")
+                                res.motherName?.let { appendLine("Mother: $it") }
+                                if (fatherInput.isNotBlank()) {
+                                    appendLine("Father: $fatherInput")
+                                }
+                                appendLine("Abjad Kabir: ${res.kabirSum}")
+                                res.totalCombinedKabir?.let {
+                                    appendLine("Combined with mother: $it")
+                                }
+                                zodiac?.let {
+                                    appendLine("Zodiac: ${it.signEn} ${it.signSymbol}")
+                                    appendLine("Element: ${it.elementEn}")
+                                }
+                            }
+                        }
+                    )
 
                     if (zodiac != null && zodiacBase != null) {
                         var wheelRevealed by remember { mutableStateOf(false) }
