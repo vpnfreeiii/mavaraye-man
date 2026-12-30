@@ -280,23 +280,6 @@ fun PlanetaryHoursScreen(
             }
         }
 
-        currentHour?.let { active ->
-            item {
-                ShareChip(
-                    isFa = isFa,
-                    shareText = if (isFa) {
-                        "ساعت کواکب اکنون: ${active.planetNameFa} ${active.planetSymbol}\n" +
-                            "از ${active.startTime} تا ${active.endTime}\n" +
-                            active.cosmicEnergyFa
-                    } else {
-                        "Current planetary hour: ${active.planetNameEn} ${active.planetSymbol}\n" +
-                            "From ${active.startTime} to ${active.endTime}\n" +
-                            active.cosmicEnergyEn
-                    }
-                )
-            }
-        }
-
         // Current Active Hour Card (if found)
         currentHour?.let { active ->
             val color = when (active.energyRating) {
@@ -436,6 +419,19 @@ fun PlanetaryHoursScreen(
                                     3.5
                                 } else {
                                     null
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            ShareChip(
+                                isFa = isFa,
+                                shareText = if (isFa) {
+                                    "ساعت کواکب اکنون: ${active.planetNameFa} ${active.planetSymbol}\n" +
+                                        "از ${active.startTime} تا ${active.endTime}\n" +
+                                        active.cosmicEnergyFa
+                                } else {
+                                    "Current planetary hour: ${active.planetNameEn} ${active.planetSymbol}\n" +
+                                        "From ${active.startTime} to ${active.endTime}\n" +
+                                        active.cosmicEnergyEn
                                 }
                             )
                         }
