@@ -150,7 +150,9 @@ fun CosmicTopBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // Reset chip: only on Birth Chart, same spot as refresh.
-                    if (currentNav == AppNavDestination.BIRTH_CHART) {
+                    if (currentNav == AppNavDestination.BIRTH_CHART ||
+                        currentNav == AppNavDestination.CALCULATOR
+                    ) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))

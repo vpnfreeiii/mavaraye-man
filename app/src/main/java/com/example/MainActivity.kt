@@ -175,7 +175,13 @@ fun CosmicApp(
                             }
                         },
                         onGlobalRefresh = { viewModel.triggerGlobalRefresh() },
-                        onResetBirthChart = { viewModel.resetBirthChart() },
+                        onResetBirthChart = {
+                            if (currentNav == AppNavDestination.CALCULATOR) {
+                                viewModel.resetCalculator()
+                            } else {
+                                viewModel.resetBirthChart()
+                            }
+                        },
                         onToggleLanguage = { viewModel.toggleLanguage() },
                         onToggleDarkMode = { viewModel.toggleDarkMode() }
                     )

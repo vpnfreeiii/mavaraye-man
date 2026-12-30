@@ -52,6 +52,9 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     val currentNav: StateFlow<AppNavDestination> = _currentNav.asStateFlow()
 
     // --- Calculator State ---
+    private val _calculatorResetTick = MutableStateFlow(0)
+    val calculatorResetTick: StateFlow<Int> = _calculatorResetTick.asStateFlow()
+
     private val _calcNameInput = MutableStateFlow("")
     val calcNameInput: StateFlow<String> = _calcNameInput.asStateFlow()
 
@@ -254,6 +257,14 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Calculator Actions ---
+    fun resetCalculator() {
+        _calcNameInput.value = ""
+        _calcMotherInput.value = ""
+        _calculationResult.value = null
+        cancelPendingSave("ABJAD")
+        _calculatorResetTick.value += 1
+    }
+
     fun onCalcNameChanged(name: String) {
         _calcNameInput.value = name
         if (name.none { it.isLetter() }) {
