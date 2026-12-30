@@ -45,6 +45,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlyphBadge
 import com.example.ui.theme.LocalCosmicPalette
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.ShareChip
 
 @Composable
 fun TiamnesisCalendarCard(
@@ -479,6 +480,32 @@ fun TiamnesisCalendarCard(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ShareChip(
+                        isFa = isPersian,
+                        shareText = if (isPersian) {
+                            "تقویم اساطیری تیامنسیس\n" +
+                                "${convertedResult.jalaliDay} ${convertedResult.monthName} " +
+                                "${convertedResult.jalaliYear} جلالی (${convertedResult.dayOfWeekName})\n" +
+                                "معادل میلادی: ${convertedResult.gregorianYear}/" +
+                                "${convertedResult.gregorianMonth}/${convertedResult.gregorianDay}\n" +
+                                "خداوند حاکم: ${convertedResult.monthlyEntity.god} | " +
+                                "کوکب: ${convertedResult.monthlyEntity.planet}\n" +
+                                "انرژی ماه: ${convertedResult.monthlyEntity.energy}\n" +
+                                "$convertedDailyLabel ${convertedResult.dailyEntity}"
+                        } else {
+                            "Tiamnesis Esoteric Calendar\n" +
+                                "${convertedResult.jalaliDay} ${convertedResult.monthName} " +
+                                "${convertedResult.jalaliYear} Solar (${convertedResult.dayOfWeekName})\n" +
+                                "Gregorian: ${convertedResult.gregorianYear}/" +
+                                "${convertedResult.gregorianMonth}/${convertedResult.gregorianDay}\n" +
+                                "Ruling God: ${convertedResult.monthlyEntity.god} | " +
+                                "Planet: ${convertedResult.monthlyEntity.planet}\n" +
+                                "Monthly Vibration: ${convertedResult.monthlyEntity.energy}\n" +
+                                "$convertedDailyLabel ${convertedResult.dailyEntity}"
+                        }
+                    )
                 }
             }
         }
