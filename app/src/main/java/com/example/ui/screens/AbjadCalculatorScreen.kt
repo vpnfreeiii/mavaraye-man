@@ -91,6 +91,7 @@ import com.example.ui.components.pressScale
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.ThreeNameResultCard
 import com.example.ui.components.TraditionalZodiacCard
+import com.example.ui.components.WafqSquareCard
 import com.example.ui.components.ZodiacWheel
 import com.example.ui.theme.ElementAir
 import com.example.ui.theme.ElementEarth
@@ -416,6 +417,13 @@ fun AbjadCalculatorScreen(
                         )
                     }
 
+                    AnimatedEntrance(delayMillis = 180, modifier = Modifier.fillMaxWidth()) {
+                        WafqSquareCard(
+                            result = res,
+                            isPersian = isFa
+                        )
+                    }
+
                     if (zodiac != null && zodiacBase != null) {
                         var wheelRevealed by remember { mutableStateOf(false) }
                         LaunchedEffect(Unit) { wheelRevealed = true }
@@ -424,7 +432,7 @@ fun AbjadCalculatorScreen(
                             animationSpec = CosmicMotion.entranceSpring,
                             label = "zodiacWheelReveal"
                         )
-                        AnimatedEntrance(delayMillis = 180, modifier = Modifier.fillMaxWidth()) {
+                        AnimatedEntrance(delayMillis = 270, modifier = Modifier.fillMaxWidth()) {
                           Box(
                             modifier = Modifier.graphicsLayer {
                                 val p = wheelProgress.coerceIn(0f, 1.15f)
