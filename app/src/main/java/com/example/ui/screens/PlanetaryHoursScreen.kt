@@ -79,7 +79,6 @@ import com.example.engine.IranCities
 import com.example.engine.SunTimes
 import com.example.model.PlanetaryHour
 import com.example.ui.components.AnimatedCountText
-import com.example.ui.components.ShareChip
 import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.CosmicMotion
 import com.example.ui.components.Floaty
@@ -419,19 +418,6 @@ fun PlanetaryHoursScreen(
                                     3.5
                                 } else {
                                     null
-                                }
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            ShareChip(
-                                isFa = isFa,
-                                shareText = if (isFa) {
-                                    "ساعت کواکب اکنون: ${active.planetNameFa} ${active.planetSymbol}\n" +
-                                        "از ${active.startTime} تا ${active.endTime}\n" +
-                                        active.cosmicEnergyFa
-                                } else {
-                                    "Current planetary hour: ${active.planetNameEn} ${active.planetSymbol}\n" +
-                                        "From ${active.startTime} to ${active.endTime}\n" +
-                                        active.cosmicEnergyEn
                                 }
                             )
                         }
