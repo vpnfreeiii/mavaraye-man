@@ -134,7 +134,11 @@ data class AppSettings(
     val countTashdidAsTwo: Boolean = false,
     val countHamzaAsAlef: Boolean = true,
     /** Selected visual theme id (CosmicThemeId name). */
-    val themeId: String = "GALACTIC"
+    val themeId: String = "GALACTIC",
+    /** Font size percent, 80..130. */
+    val fontSizePercent: Int = 100,
+    /** Font width/weight percent, 0..100 (50 = default). */
+    val fontWeightPercent: Int = 50
 )
 
 // اطلاعات شهر برای محاسبه زایچه

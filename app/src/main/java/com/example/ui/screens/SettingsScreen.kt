@@ -184,6 +184,77 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        // Font size & width
+        SettingsSectionTitle(
+            title = if (isFa) "فونت برنامه" else "App Font",
+            icon = Icons.Default.BrightnessMedium
+        )
+
+        AnimatedEntrance(delayMillis = 160) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = if (isFa) {
+                        "درود، من امین هستم"
+                    } else {
+                        "Hello, I am Amin"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = if (isFa) "اندازه فونت" else "Font size",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val sizeOptions = if (isFa) {
+                        listOf(85 to "ریز", 100 to "متوسط", 115 to "درشت", 130 to "خیلی بزرگ")
+                    } else {
+                        listOf(85 to "Small", 100 to "Medium", 115 to "Large", 130 to "Extra large")
+                    }
+                    sizeOptions.forEach { (percent, label) ->
+                        FontOptionChip(
+                            label = label,
+                            selected = settings.fontSizePercent == percent,
+                            modifier = Modifier.weight(1f),
+                            onClick = { viewModel.setFontSizePercent(percent) }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = if (isFa) "پهنای فونت" else "Font width",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(10, 30, 50, 80, 100).forEach { percent ->
+                        FontOptionChip(
+                            label = if (isFa) "$percent٪" else "$percent%",
+                            selected = settings.fontWeightPercent == percent,
+                            modifier = Modifier.weight(1f),
+                            onClick = { viewModel.setFontWeightPercent(percent) }
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         // Esoteric Calculation Rules
         SettingsSectionTitle(
             title = if (isFa) "قواعد محاسبه ابجد (علوم غریبه)" else "Esoteric Abjad Calculation Rules",
@@ -386,6 +457,46 @@ private fun RuleItem(number: String, title: String, description: String) {
  * انتخاب‌گر تم: شبکه دو ستونه از پیش‌نمایش زنده هر تم.
  * هر پیش‌نمایش با پالت خودش (در حالت روشن/تیره فعلی) کشیده می‌شود.
  */
+@Composable
+private fun FontOptionChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val palette = com.example.ui.theme.LocalCosmicPalette.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) {
+                    palette.primary.copy(alpha = 0.22f)
+                } else {
+                    palette.surface.copy(alpha = 0.45f)
+                }
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) {
+                    palette.primary.copy(alpha = 0.8f)
+                } else {
+                    palette.outline.copy(alpha = 0.35f)
+                },
+                shape = RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
 @Composable
 private fun ThemePickerGrid(
     selectedThemeId: String,

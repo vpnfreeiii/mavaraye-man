@@ -81,6 +81,8 @@ private fun schemeFromPalette(p: CosmicPalette): ColorScheme {
 fun CosmicAbjadTheme(
     darkTheme: Boolean = true,
     themeId: CosmicThemeId = CosmicThemeId.GALACTIC,
+    fontSizePercent: Int = 100,
+    fontWeightPercent: Int = 50,
     content: @Composable () -> Unit
 ) {
     val target = remember(themeId, darkTheme) { cosmicPalette(themeId, darkTheme) }
@@ -104,7 +106,7 @@ fun CosmicAbjadTheme(
     CompositionLocalProvider(LocalCosmicPalette provides palette) {
         MaterialTheme(
             colorScheme = schemeFromPalette(palette),
-            typography = Typography,
+            typography = cosmicTypography(fontSizePercent, fontWeightPercent),
             shapes = CosmicShapes,
             content = content
         )
