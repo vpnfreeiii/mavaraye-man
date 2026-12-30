@@ -298,11 +298,6 @@ fun CompatibilityScreen(
                         }
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                ShareChip(
-                    isFa = isFa,
-                    shareText = formatCompatExport(res, isFa)
-                )
             }
         }
 
@@ -563,6 +558,13 @@ private fun CompatibilityDetailCard(
         }
 
         Spacer(modifier = Modifier.height(18.dp))
+
+        ShareChip(
+            isFa = isFa,
+            shareText = formatCompatExport(res, isFa)
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Copy Action Button
         AnimatedEntrance(delayMillis = 580, modifier = Modifier.fillMaxWidth()) {
