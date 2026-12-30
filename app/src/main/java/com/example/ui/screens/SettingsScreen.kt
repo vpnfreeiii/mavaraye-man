@@ -34,7 +34,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -207,55 +206,50 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = if (isFa) "اندازه فونت" else "Font size",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${settings.fontSizePercent}٪",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Slider(
-                    value = settings.fontSizePercent.toFloat(),
-                    onValueChange = {
-                        viewModel.setFontSizePercent(it.toInt())
-                    },
-                    valueRange = 80f..130f,
-                    steps = 49
+                Text(
+                    text = if (isFa) "اندازه فونت" else "Font size",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = if (isFa) "پهنای فونت" else "Font width",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${settings.fontWeightPercent}٪",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+                    val sizeOptions = if (isFa) {
+                        listOf(85 to "ریز", 100 to "متوسط", 115 to "درشت", 130 to "خیلی بزرگ")
+                    } else {
+                        listOf(85 to "Small", 100 to "Medium", 115 to "Large", 130 to "Extra large")
+                    }
+                    sizeOptions.forEach { (percent, label) ->
+                        FontOptionChip(
+                            label = label,
+                            selected = settings.fontSizePercent == percent,
+                            modifier = Modifier.weight(1f),
+                            onClick = { viewModel.setFontSizePercent(percent) }
+                        )
+                    }
                 }
-                Slider(
-                    value = settings.fontWeightPercent.toFloat(),
-                    onValueChange = {
-                        viewModel.setFontWeightPercent(it.toInt())
-                    },
-                    valueRange = 0f..100f,
-                    steps = 99
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = if (isFa) "پهنای فونت" else "Font width",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(10, 30, 50, 80, 100).forEach { percent ->
+                        FontOptionChip(
+                            label = if (isFa) "$percent٪" else "$percent%",
+                            selected = settings.fontWeightPercent == percent,
+                            modifier = Modifier.weight(1f),
+                            onClick = { viewModel.setFontWeightPercent(percent) }
+                        )
+                    }
+                }
             }
         }
 
@@ -463,6 +457,46 @@ private fun RuleItem(number: String, title: String, description: String) {
  * انتخاب‌گر تم: شبکه دو ستونه از پیش‌نمایش زنده هر تم.
  * هر پیش‌نمایش با پالت خودش (در حالت روشن/تیره فعلی) کشیده می‌شود.
  */
+@Composable
+private fun FontOptionChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val palette = com.example.ui.theme.LocalCosmicPalette.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) {
+                    palette.primary.copy(alpha = 0.22f)
+                } else {
+                    palette.surface.copy(alpha = 0.45f)
+                }
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) {
+                    palette.primary.copy(alpha = 0.8f)
+                } else {
+                    palette.outline.copy(alpha = 0.35f)
+                },
+                shape = RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
 @Composable
 private fun ThemePickerGrid(
     selectedThemeId: String,
