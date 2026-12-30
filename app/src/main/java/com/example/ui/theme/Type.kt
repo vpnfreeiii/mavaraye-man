@@ -9,18 +9,20 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 /**
- * Vazirmatn is bundled as a single file (res/font/vazirmatn.ttf);
- * every weight maps to it and Android synthesizes the heavier weights.
+ * Vazirmatn real weight files are bundled in res/font so the
+ * font-width setting visibly changes stroke thickness.
  * Weights run one step heavier than Material defaults so Vazirmatn
  * reads wider and bolder (امین asked for a wider-looking font).
  * Persian-first: letterSpacing is 0 everywhere (tracking breaks Persian
  * letter joining) and line heights are generous so diacritics never clip.
  */
 val VazirmatnFontFamily = FontFamily(
-    Font(R.font.vazirmatn, FontWeight.Normal),
-    Font(R.font.vazirmatn, FontWeight.Medium),
-    Font(R.font.vazirmatn, FontWeight.SemiBold),
-    Font(R.font.vazirmatn, FontWeight.Bold)
+    Font(R.font.vazirmatn_light, FontWeight.Light),
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+    Font(R.font.vazirmatn_extrabold, FontWeight.ExtraBold)
 )
 
 private fun shiftedWeight(base: FontWeight, weightPercent: Int): FontWeight {
