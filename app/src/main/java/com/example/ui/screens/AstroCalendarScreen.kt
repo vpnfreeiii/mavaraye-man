@@ -80,6 +80,7 @@ import com.example.engine.JalaliCalendar
 import com.example.engine.TiamnesisCalendar
 import com.example.model.PlanetPosition
 import com.example.ui.components.AnimatedCountText
+import com.example.ui.components.ShareChip
 import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.CosmicBackground
 import com.example.ui.components.Floaty
@@ -1351,6 +1352,27 @@ private fun DayEnergyCard(isFa: Boolean, momentMillis: Long) {
                 label = if (isFa) "انرژی ماه" else "Monthly energy",
                 value = info.monthlyEntity.energy,
                 color = adaptiveAccent(HighFrequencySadGreen)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            ShareChip(
+                isFa = isFa,
+                shareText = if (isFa) {
+                    "انرژی این روز\n" +
+                        "روز هفته: ${info.dayOfWeekName}\n" +
+                        "خدایان روز: ${info.dailyEntity}\n" +
+                        "ماه شمسی: ${info.monthName}\n" +
+                        "خدای ماه: ${info.monthlyEntity.god} (${info.monthlyEntity.planet})\n" +
+                        "انرژی ماه: ${info.monthlyEntity.energy}"
+                } else {
+                    "Energy of this day\n" +
+                        "Weekday: ${info.dayOfWeekName}\n" +
+                        "Gods of the day: ${info.dailyEntity}\n" +
+                        "Solar month: ${info.monthName}\n" +
+                        "God of the month: ${info.monthlyEntity.god} (${info.monthlyEntity.planet})\n" +
+                        "Monthly energy: ${info.monthlyEntity.energy}"
+                }
             )
         }
     }

@@ -583,6 +583,15 @@ class CosmicViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Compatibility Actions ---
+    fun resetCompatibility() {
+        _compatPerson1.value = ""
+        _compatMother1.value = ""
+        _compatPerson2.value = ""
+        _compatMother2.value = ""
+        _compatResult.value = null
+        cancelPendingSave("COMPATIBILITY")
+    }
+
     fun updateCompatInputs(p1: String, m1: String, p2: String, m2: String) {
         _compatPerson1.value = p1
         _compatMother1.value = m1

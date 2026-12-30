@@ -85,10 +85,10 @@ fun CompatibilityScreen(
     val m2 by viewModel.compatMother2.collectAsState()
     val compatResult by viewModel.compatResult.collectAsState()
 
-    var localP1 by remember { mutableStateOf(p1) }
-    var localM1 by remember { mutableStateOf(m1) }
-    var localP2 by remember { mutableStateOf(p2) }
-    var localM2 by remember { mutableStateOf(m2) }
+    var localP1 by remember(p1) { mutableStateOf(p1) }
+    var localM1 by remember(m1) { mutableStateOf(m1) }
+    var localP2 by remember(p2) { mutableStateOf(p2) }
+    var localM2 by remember(m2) { mutableStateOf(m2) }
 
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
