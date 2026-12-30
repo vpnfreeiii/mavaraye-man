@@ -197,9 +197,9 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = if (isFa) {
-                        "درود، من امین هستم"
+                        "فونت برنامه ماورای من"
                     } else {
-                        "Hello, I am Amin"
+                        "Mavaraye Man app font"
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
