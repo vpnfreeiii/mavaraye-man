@@ -8,6 +8,7 @@ import com.example.engine.JalaliCalendar
 import com.example.engine.ThreeNameAbjad
 import com.example.engine.TiamnesisCalendar
 import com.example.engine.TraditionalZodiac
+import com.example.engine.WafqSquare
 import com.example.model.NameEnergyType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -186,5 +187,71 @@ class ExampleUnitTest {
         assertEquals("Mars", hours.first().planetNameEn)
         assertEquals(1, hours.count { it.isCurrent })
         assertEquals(false, hours.first { it.isCurrent }.isDay)
+    }
+
+    @Test
+    fun `triangle wafq without correction sums exactly`() {
+        val wafq = WafqSquare.build(total = 90, side = 3)!!
+        assertEquals(26, wafq.key)
+        assertEquals(34, wafq.lock)
+        assertEquals(0, wafq.remainder)
+        assertNull(wafq.correctionHouse)
+        assertEquals(
+            listOf(
+                listOf(29, 34, 27),
+                listOf(28, 30, 32),
+                listOf(33, 26, 31)
+            ),
+            wafq.cells
+        )
+        assertEquals(listOf(90, 90, 90), wafq.rowSums)
+        assertEquals(listOf(90, 90, 90), wafq.columnSums)
+        assertEquals(90, wafq.mainDiagonalSum)
+        assertEquals(90, wafq.antiDiagonalSum)
+    }
+
+    @Test
+    fun `triangle wafq correction follows traditional houses`() {
+        val remainderOne = WafqSquare.build(total = 91, side = 3)!!
+        assertEquals(26, remainderOne.key)
+        assertEquals(1, remainderOne.remainder)
+        assertEquals(7, remainderOne.correctionHouse)
+        assertEquals(listOf(91, 91, 91), remainderOne.rowSums)
+        assertEquals(listOf(91, 91, 91), remainderOne.columnSums)
+        assertEquals(91, remainderOne.antiDiagonalSum)
+        assertEquals(90, remainderOne.mainDiagonalSum)
+
+        val remainderTwo = WafqSquare.build(total = 92, side = 3)!!
+        assertEquals(26, remainderTwo.key)
+        assertEquals(2, remainderTwo.remainder)
+        assertEquals(4, remainderTwo.correctionHouse)
+        assertEquals(listOf(92, 92, 92), remainderTwo.rowSums)
+        assertEquals(listOf(92, 92, 92), remainderTwo.columnSums)
+        assertEquals(92, remainderTwo.antiDiagonalSum)
+        assertEquals(93, remainderTwo.mainDiagonalSum)
+    }
+
+    @Test
+    fun `square wafq sums exactly with every correction`() {
+        for (total in listOf(34, 35, 36, 37, 110, 111, 112, 113)) {
+            val wafq = WafqSquare.build(total = total, side = 4)!!
+            assertEquals(total, wafq.rowSums.toSet().single())
+            assertEquals(total, wafq.columnSums.toSet().single())
+            assertEquals(total, wafq.mainDiagonalSum)
+            assertEquals(total, wafq.antiDiagonalSum)
+            assertEquals(16, wafq.cells.flatten().toSet().size)
+        }
+
+        assertEquals(13, WafqSquare.build(total = 35, side = 4)!!.correctionHouse)
+        assertEquals(9, WafqSquare.build(total = 36, side = 4)!!.correctionHouse)
+        assertEquals(5, WafqSquare.build(total = 37, side = 4)!!.correctionHouse)
+        assertNull(WafqSquare.build(total = 110, side = 4)!!.correctionHouse)
+    }
+
+    @Test
+    fun `wafq rejects numbers below the traditional minimum`() {
+        assertNull(WafqSquare.build(total = 14, side = 3))
+        assertNull(WafqSquare.build(total = 33, side = 4))
+        assertNull(WafqSquare.build(total = 90, side = 5))
     }
 }
